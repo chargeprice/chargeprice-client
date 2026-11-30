@@ -47,6 +47,8 @@ export default class Map {
 
     // Above this many stations, only stations with a (not most expensive) price are shown as big pins
     this.denseStationThreshold = 100;
+    // ...but always at least this many of the cheapest stations, even if their price is in the most expensive class
+    this.minPricePins = 20;
 
     // Promoted stations get golden pins and dots, except for premium users
     this.highlightPromoted = true;
@@ -186,15 +188,27 @@ export default class Map {
   showStations(stations, indexedPricePreviews, cheapestPrice, onClickCallback) {
     const allAsDots = this.showStationsAsDots();
     const dense = stations.length > this.denseStationThreshold;
+    const cheapestIds = this.cheapestStationIds(stations, indexedPricePreviews);
 
     stations.forEach(station => {
       // Without highlighting, promoted stations are drawn like any other station
       const model = this.highlightPromoted || !station.branding ? station : Object.assign({}, station, { branding: null });
       const pricePreview = indexedPricePreviews[model.id];
-      const showAsDot = allAsDots || (dense && !this.pinClass.isPriceHighlighted(model, pricePreview, cheapestPrice));
+      const highlighted = cheapestIds.has(model.id) || this.pinClass.isPriceHighlighted(model, pricePreview, cheapestPrice);
+      const showAsDot = allAsDots || (dense && !highlighted);
       // The click always gets the original station, only the pin ignores the promotion
       this.addStation(model, pricePreview, cheapestPrice, showAsDot, ()=>onClickCallback(station));
     });
+  }
+
+  // IDs of the stations with the lowest prices per kWh, so a single very cheap station doesn't hide all others
+  cheapestStationIds(stations, indexedPricePreviews){
+    const ids = stations
+      .filter(station=>indexedPricePreviews[station.id])
+      .sort((a,b)=>indexedPricePreviews[a.id].pricePerKWh - indexedPricePreviews[b.id].pricePerKWh)
+      .slice(0, this.minPricePins)
+      .map(station=>station.id);
+    return new Set(ids);
   }
 
   addStation(model, pricePreview, cheapestPrice, showAsDot, onClickCallback) {
