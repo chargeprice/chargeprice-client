@@ -248,12 +248,15 @@ class App {
 
   async showStationsAtLocation(bounds) {
     if(!bounds) return; // Map not ready yet
-    // While a trip is shown, only the stations of the trip are on the map
-    if(this.tripActive) return;
+    // While a trip is shown, only the stations of the trip are on the map, unless all stations are requested
+    if(this.tripActive && !this.sidebar.routePlanner.showAllStations) return;
+    const tripActive = this.tripActive;
 
     const options = this.sidebar.chargingOptions();
 
     options.minPower = this.map.minPowerOfStations(options.minPower);
+    // Next to a trip only DC chargers (>= 50 kW), like the charging stops
+    if(tripActive) options.minPower = Math.max(options.minPower || 0, 50);
     options.availabilityOnMap = this.sidebar.premiumGate.isPremium();
     this.map.rerender();
 
@@ -264,6 +267,10 @@ class App {
       // Several requests run at startup (fallback location, own location, loaded settings) and can
       // finish out of order. Only the latest one may draw, otherwise stations of an old area replace the current ones.
       if(requestId != this.stationsRequestId) return;
+      if(tripActive){
+        this.showStationsBesideTrip(result);
+        return;
+      }
       const stations = result.stations;
       this.map.clearMarkers();
       this.map.resetMarkers();
@@ -278,6 +285,13 @@ class App {
     },this.translation.get("errorStationsUnavailable"));
   }
 
+  // Other stations next to a trip, without the charging stops and alternatives (already drawn with the trip's prices)
+  showStationsBesideTrip(result){
+    // Keeps the selected station circle, unlike clearMarkers
+    this.map.resetMarkers();
+    this.map.showStationsBesideTrip(result.stations, result.indexedPricePreviews, result.cheapestPrice, (model)=>this.stationSelected(model,false));
+  }
+
   initializeTrips(){
     this.tripActive = false;
     const eventBus = this.depts.eventBus();
@@ -289,6 +303,7 @@ class App {
       this.map.clearMarkers();
       this.map.resetMarkers();
       this.map.showTrip(route, (station)=>this.tripStationSelected(station));
+      if(this.sidebar.routePlanner.showAllStations) this.scheduleStationsUpdate();
     });
 
     eventBus.subscribe("trip.deleted", ()=>{
@@ -301,6 +316,16 @@ class App {
       this.sidebar.stationPrices.refreshStationDetails();
       // The station is now a charging stop, so its prices use the battery range of the stop
       if(this.currentStation) this.updatePrices();
+    });
+
+    this.sidebar.routePlanner.onShowAllStationsToggled((showAll)=>{
+      if(!this.tripActive) return;
+      if(showAll) this.scheduleStationsUpdate();
+      else {
+        // Running requests must not draw anymore
+        this.stationsRequestId++;
+        this.map.resetMarkers();
+      }
     });
 
     this.sidebar.routePlanner.onStationSelected((station)=>{

@@ -20,6 +20,8 @@ export const defaultLocations = {
 
 // Alternative charging stations of a trip are only shown from this zoom level on
 const TRIP_CANDIDATES_MIN_ZOOM = 12;
+// Opacity of the alternatives and all other stations next to a trip, the charging stops are opaque
+const TRIP_SECONDARY_STATION_OPACITY = 0.8;
 
 export default class Map {
 
@@ -185,7 +187,8 @@ export default class Map {
     this.markers.addTo(this.component);
   }
 
-  showStations(stations, indexedPricePreviews, cheapestPrice, onClickCallback) {
+  // options.opacity: e.g. for the stations next to a trip
+  showStations(stations, indexedPricePreviews, cheapestPrice, onClickCallback, options = {}) {
     const allAsDots = this.showStationsAsDots();
     const dense = stations.length > this.denseStationThreshold;
     const cheapestIds = this.cheapestStationIds(stations, indexedPricePreviews);
@@ -197,7 +200,7 @@ export default class Map {
       const highlighted = cheapestIds.has(model.id) || this.pinClass.isPriceHighlighted(model, pricePreview, cheapestPrice);
       const showAsDot = allAsDots || (dense && !highlighted);
       // The click always gets the original station, only the pin ignores the promotion
-      this.addStation(model, pricePreview, cheapestPrice, showAsDot, ()=>onClickCallback(station));
+      this.addStation(model, pricePreview, cheapestPrice, showAsDot, ()=>onClickCallback(station), options.opacity);
     });
   }
 
@@ -211,7 +214,7 @@ export default class Map {
     return new Set(ids);
   }
 
-  addStation(model, pricePreview, cheapestPrice, showAsDot, onClickCallback) {
+  addStation(model, pricePreview, cheapestPrice, showAsDot, onClickCallback, opacity = 1) {
     const pinConfig = showAsDot ?
       this.pinClass.buildDotHtml(model) :
       this.pinClass.buildHtml(model, cheapestPrice, pricePreview);
@@ -221,7 +224,7 @@ export default class Map {
       iconSize:     [pinConfig.width, pinConfig.height],
       iconAnchor:   showAsDot ? [pinConfig.width/2, pinConfig.height/2] : [pinConfig.width/2, pinConfig.height],
   });
-    const marker = L.marker([model.latitude, model.longitude],{icon: icon})
+    const marker = L.marker([model.latitude, model.longitude],{icon: icon, opacity: opacity})
     marker.on('click', () => onClickCallback(model));
     marker.on('click', () => this.changeSelectedStation(model));
     marker.setZIndexOffset(pinConfig.zIndex);
@@ -246,12 +249,13 @@ export default class Map {
     route.steps.filter(step=>step.type == "stop").forEach(step=>this.addTripStopMarker(step));
 
     const allStations = route.chargingStations.concat(route.candidateStations);
+    this.tripStations = allStations;
     const prices = allStations.map(s=>s.price).filter(p=>p != null);
     const cheapestPrice = prices.length > 0 ? Math.min(...prices) : null;
 
     // Charging stops are always shown as full pins
     route.chargingStations.forEach(station=>this.addTripStation(station, cheapestPrice, this.routing, 1, onStationClick, 900));
-    route.candidateStations.forEach(station=>this.addTripStation(station, cheapestPrice, this.tripCandidates, 0.8, onStationClick, 0));
+    route.candidateStations.forEach(station=>this.addTripStation(station, cheapestPrice, this.tripCandidates, TRIP_SECONDARY_STATION_OPACITY, onStationClick, 0));
 
     this.tripZoomListener = ()=>this.updateTripCandidatesVisibility();
     this.component.on("zoomend", this.tripZoomListener);
@@ -303,7 +307,21 @@ export default class Map {
     else if(!visible && shown) this.component.removeLayer(this.tripCandidates);
   }
 
+  // IDs of the charging stops and alternatives of the shown trip
+  tripStationIds(){
+    return new Set((this.tripStations || []).map(station=>station.id));
+  }
+
+  // All other stations, transparent like the alternatives
+  showStationsBesideTrip(stations, indexedPricePreviews, cheapestPrice, onClickCallback){
+    const tripStationIds = this.tripStationIds();
+    const others = stations.filter(station=>!tripStationIds.has(station.id));
+    this.showStations(others, indexedPricePreviews, cheapestPrice, onClickCallback, { opacity: TRIP_SECONDARY_STATION_OPACITY });
+  }
+
+
   deleteTrip(){
+    this.tripStations = [];
     this.routing.clearLayers();
     this.tripCandidates.clearLayers();
     this.component.removeLayer(this.tripCandidates);

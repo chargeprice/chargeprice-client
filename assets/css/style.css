@@ -2462,6 +2462,13 @@ button.landing-webapp-cta:disabled {
   cursor: pointer;
 }
 
+/* Below the checkbox, aligned with its label (checkbox width + gap) */
+.route-show-all-stations-info {
+  margin: 2px 0 8px 26px;
+  font-size: 0.8em;
+  color: #555;
+}
+
 /* w3.css moves checkboxes down (top: 6px), which misaligns them with the label */
 .route-checkbox .w3-check {
   top: 0;

@@ -69,6 +69,8 @@ export default class RoutePlanner extends ViewBase{
     // Charge stop whose alternatives are shown
     this.editingChargeStopId = null;
     this.showResult = false;
+    // Show all charging stations on the map, not only the charging stops and their alternatives
+    this.showAllStations = this.settingsPrimitive.getBoolean("routeShowAllStations", false);
     this.loading = false;
     this.error = null;
   }
@@ -244,6 +246,12 @@ export default class RoutePlanner extends ViewBase{
       ${this.stepsTemplate(route.steps)}
 
       ${this.routeLegendTemplate(route)}
+
+      <label class="route-checkbox route-show-all-stations">
+        <input type="checkbox" class="w3-check" .checked="${this.showAllStations}" @change="${(e)=>this.onShowAllStationsChanged(e.target.checked)}">
+        ${this.t("routeShowAllStations")}
+      </label>
+      <div class="route-show-all-stations-info">${this.t("routeShowAllStationsInfo")}</div>
     `;
   }
 
@@ -470,6 +478,18 @@ export default class RoutePlanner extends ViewBase{
     this.stationSelectedCallback = callback;
   }
 
+  onShowAllStationsToggled(callback){
+    this.showAllStationsCallback = callback;
+  }
+
+  onShowAllStationsChanged(value){
+    this.analytics.log('event', 'route_planner_show_all_stations', { enabled: value });
+    this.showAllStations = value;
+    this.settingsPrimitive.setBoolean("routeShowAllStations", value);
+    this.render();
+    if(this.showAllStationsCallback) this.showAllStationsCallback(value);
+  }
+
   onPlaceChanged(place,idx){
     this.analytics.log('event', 'location_search_click', {
       button: "route_planner",
@@ -670,23 +690,36 @@ export default class RoutePlanner extends ViewBase{
   // ---------- Charging stop replacement ----------
 
   // Charge stops for which the station is an alternative (and not already the selected station)
-  chargeStopsForStation(stationId){
-    if(!this.route) return [];
-    return this.route.steps.filter(step=>
-      step.type == "charge_stop" &&
+  candidateChargeStopsForStation(stationId){
+    return this.chargeStops().filter(step=>
       step.station_id != stationId &&
       (step.station_candidates || []).some(candidate=>candidate.station_id == stationId)
     );
   }
 
-  // Button for the station detail page, empty if the station isn't an alternative on the current route
+  chargeStops(){
+    if(!this.route) return [];
+    return this.route.steps.filter(step=>step.type == "charge_stop");
+  }
+
+  // Charge stops the station can replace: the ones it's an alternative for or, for any other station, all charge stops.
+  // Empty if the station already is a charge stop of the route.
+  chargeStopsForStation(stationId){
+    const chargeStops = this.chargeStops();
+    if(chargeStops.some(step=>step.station_id == stationId)) return [];
+    const candidateStops = this.candidateChargeStopsForStation(stationId);
+    return candidateStops.length > 0 ? candidateStops : chargeStops;
+  }
+
+  // Button for the station detail page, empty if the station can't replace a charge stop of the current route
   chargeStopActionTemplate(station){
     if(this.chargeStopsForStation(station.id).length == 0) return "";
     const restricted = this.sidebar.premiumGate.isRestricted();
+    const isCandidate = this.candidateChargeStopsForStation(station.id).length > 0;
 
     return html`
       <div class="route-use-station">
-        <div class="route-use-station-text"><i class="fa fa-route"></i> ${this.t("routeAlternativeStation")}</div>
+        <div class="route-use-station-text"><i class="fa fa-route"></i> ${this.t(isCandidate ? "routeAlternativeStation" : "routeOtherStation")}</div>
         <button @click="${()=>this.onUseAsChargingStop(station)}" ?disabled="${this.saving}" class="w3-btn pc-secondary w3-block w3-round route-use-station-button">
           ${this.saving ? html`<i class="fa fa-spinner fa-spin"></i>` : html`<i class="fa fa-bolt"></i>`} ${this.t("routeUseAsChargingStop")}
           ${restricted ? html`<i class="fa fa-star premium-star-inline"></i>` : ""}
