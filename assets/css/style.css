@@ -546,6 +546,20 @@ html[lang="fr"] .charge-summary-box .w3-text-gray {
   line-height: 12px;
 }
 
+/* Single line, e.g. "47ct": vertically centered in the pin */
+.cp-map-poi-marker .price.price-cents {
+  top: 5px;
+}
+
+.cp-map-poi-marker .price.price-cents .value {
+  font-size: 12px;
+}
+
+.cp-map-poi-marker .price.price-cents .unit {
+  font-size: 7px;
+  line-height: 12px;
+}
+
 .cp-map-poi-marker .promotion {
   position: absolute;
   top: 45%;

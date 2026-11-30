@@ -28,14 +28,19 @@ export default class MapPinsV2 {
     const countBadge = this.countBadgeValue(model);
     const highestPower = this.highestPower(model);
     const price = this.displayedPrice(pricePreview);
-    const mainValue = price || highestPower;
-    const unit = price ? pricePreview.currency : "kW";
+    const cents = price ? this.displayedCents(pricePreview) : null;
+    const mainValue = cents != null ? cents : (price || highestPower);
+    const unit = cents != null ? this.centUnit(pricePreview.currency) : (price ? pricePreview.currency : "kW");
     const pinFile = model.branding? "pin_gold" : (price ? this.pinForPrice(pricePreview.pricePerKWh, cheapestPrice) : this.pinForPower(highestPower));
     const mainTextColor = price ? "#fff" : this.textColorForPower(highestPower);
 
     let html = `<div class="cp-map-poi-marker cp-map-poi-marker-v2">
       ${!price && model.branding ? 
         `<div class="promotion" style="background-image: url('${model.branding.map_pin_icon_url}')"></div>` :
+        cents != null ?
+        `<div class="price price-cents" style="color: ${mainTextColor}; ${model.branding ? "top: 7px;" :""}">
+          <span class="value">${mainValue}</span><span class="unit">${unit}</span>
+        </div>` :
         `<div class="price" style="color: ${mainTextColor}; ${model.branding ? "top: 5px;" :""}">
           <span class="value">${mainValue}</span>
           <span class="unit w3-block">${unit}</span>
@@ -170,6 +175,20 @@ export default class MapPinsV2 {
     else{
       return priceValue.toFixed(2);
     }
+  }
+
+  // Prices below 1 EUR, CHF or GBP are shown in cents, e.g. "47ct" instead of "0.47 EUR". null otherwise.
+  displayedCents(pricePreview){
+    if(!["EUR","CHF","GBP"].includes(pricePreview.currency)) return null;
+    const cents = Math.round(pricePreview.pricePerKWh * 100);
+    return cents < 100 ? cents : null;
+  }
+
+  // Rappen for CHF, pence for GBP, cents for EUR
+  centUnit(currency){
+    if(currency == "CHF") return "Rp";
+    if(currency == "GBP") return "p";
+    return "ct";
   }
 
   fastChargerCount(model){

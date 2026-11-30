@@ -1,6 +1,6 @@
 export default class Currency {
   constructor(depts) {
-    this.currencies = ["EUR","CHF","CZK","DKK","GBP","HUF","ISK","PLN","SEK","NOK","HRK"].sort();
+    this.currencies = ["EUR","CHF","CZK","DKK","GBP","HUF","ISK","PLN","SEK","NOK"].sort();
     this.defaultCurrencyPerLanguage = {
       "da": "DKK"
     }
@@ -19,8 +19,10 @@ export default class Currency {
   }
 
   initCurrencies(){
-    if(localStorage.getItem(this.settingsKey)){
-      this.selectedCurrency = localStorage.getItem(this.settingsKey);
+    const saved = localStorage.getItem(this.settingsKey);
+    // Ignore currencies that were removed in the meantime (e.g. HRK)
+    if(saved && this.currencies.includes(saved)){
+      this.selectedCurrency = saved;
     }
   }
 
