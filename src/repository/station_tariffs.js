@@ -1,6 +1,7 @@
 
 import JsonApiDeserializer from '../helper/json_api_deserializer.js'
 import JsonApiSerializer from '../helper/jsonApiSerializer.js'
+import { evsesOf } from '../helper/liveStatus';
 
 // Shared by all instances, the unit prices don't change while the page is open
 const tariffDetailsCache = {};
@@ -187,7 +188,12 @@ export default class StationTariffs {
   }
 
   async getStationDetails(id,options){
-    const url = `${this.base_url}/v1/charging_stations/${id}?${options.availability ? "availability=true" : ""}`;
+    // options.availability: "true" (live status of all sources, premium), "limited" (only own OCPI & open data, free)
+    // or none. options.usage: include the typical utilization per weekday and hour.
+    const query = {};
+    if(options.availability) query.availability = options.availability;
+    if(options.usage) query.usage = true;
+    const url = `${this.base_url}/v1/charging_stations/${id}?${this.toQuery(query)}`;
     const response = await fetch(url, {
       headers: {
         "Content-Type": "application/json",
@@ -305,6 +311,10 @@ export default class StationTariffs {
       availableCount: hash.available_count,
       count: hash.count,
       evseIds: hash.evse_ids || [],
+      energyType: hash.energy_type,
+      inactivityWarning: !!hash.inactivity_warning,
+      usage: hash.usage || null,
+      evses: evsesOf(hash),
       supportedByVehicle: this.supportedCharger(vehicle, hash)
     }
   }

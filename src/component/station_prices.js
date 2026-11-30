@@ -4,6 +4,9 @@ import {html, render} from 'lit-html';
 import RepositoryStartTime from '../repository/settings/startTime';
 import PriceListView from '../views/priceList';
 import StationDetailsView from '../views/stationDetails';
+import StationConnectors from './stationConnectors';
+import GenericPopup from '../modal/genericPopup';
+import { lastActivityOf } from '../helper/liveStatus';
 
 export default class StationPrices extends ViewBase{
   constructor(sidebar,depts) {
@@ -20,6 +23,9 @@ export default class StationPrices extends ViewBase{
     this.batteryRangeEditorOpen = false;
     // At a charging stop of a planned route the battery range comes from the route, it can't be edited here
     this.isTripBatteryRange = false;
+    // "prices" or "connectors"
+    this.activeTab = "prices";
+    this.stationConnectors = new StationConnectors(sidebar, depts);
     this.initBatteryRangeSlider();
     this.renderBatteryRangeEditButton();
   }
@@ -145,9 +151,72 @@ export default class StationPrices extends ViewBase{
     if(chargePoint.availableCount == null) return `${chargePoint.count}x`;
 
     const countText = `${chargePoint.availableCount}\/${chargePoint.count}`;
-    const color = chargePoint.availableCount == 0 ? "w3-red" : "w3-green";
+    // With the inactivity warning the available count can't be trusted
+    const color = chargePoint.inactivityWarning ? "w3-light-gray" : (chargePoint.availableCount == 0 ? "w3-red" : "w3-green");
     
     return html`<span class="w3-tag ${color}">${countText} ${this.t("liveStatusAvailable")}</span>`;
+  }
+
+  tabsTemplate(){
+    const tab = (id, icon, label)=>html`
+      <button role="tab" class="station-tab ${this.activeTab == id ? "station-tab-active" : ""}"
+        aria-selected="${this.activeTab == id}" @click="${()=>this.selectTab(id)}">
+        <i class="fa fa-${icon}"></i> ${label}
+      </button>
+    `;
+    return html`
+      <div class="station-tabs" role="tablist">
+        ${tab("prices", "tag", this.t("stationTabPrices"))}
+        ${tab("connectors", "plug", this.t("stationTabConnectors"))}
+      </div>
+    `;
+  }
+
+  selectTab(tab){
+    if(this.activeTab == tab) return;
+    this.activeTab = tab;
+    this.analytics.log('event', 'station_tab_selected', { tab: tab });
+    this.renderTabs();
+  }
+
+  renderTabs(){
+    render(this.tabsTemplate(), this.getEl("stationTabs"));
+    this.toggle("pricesTabContent", this.activeTab == "prices");
+    this.toggle("connectorsTabContent", this.activeTab == "connectors");
+  }
+
+  // Below the charge points: inactivity warning (everyone), otherwise the last activity (premium)
+  chargePointStatusTemplate(){
+    const cp = this.currentChargePoint;
+    if(!cp) return "";
+    const isPremiumFeature = !this.sidebar.premiumGate.isRestricted();
+    const lastActivity = lastActivityOf(cp);
+
+    if(cp.inactivityWarning){
+      return html`
+        <div class="cp-status-row">
+          <span class="inactivity-warning cp-clickable" @click="${()=>this.onInactivityWarningInfo()}">
+            <i class="fa fa-exclamation-triangle"></i>
+            ${lastActivity ? this.sf(this.t("inactivityWarning"), this.stationConnectors.duration(lastActivity)) : this.t("inactivityWarningUnknown")}
+            <i class="fa fa-info-circle"></i>
+          </span>
+        </div>
+      `;
+    }
+
+    if(!isPremiumFeature || !lastActivity) return "";
+
+    return html`
+      <div class="cp-status-row">${this.sf(this.t("lastActivity"), this.stationConnectors.duration(lastActivity))}</div>
+    `;
+  }
+
+  renderChargePointStatus(){
+    render(this.chargePointStatusTemplate(), this.getEl("chargePointStatus"));
+  }
+
+  onInactivityWarningInfo(){
+    new GenericPopup(this.depts).show({ header: this.t("inactivityWarningInfoHeader"), message: this.t("inactivityWarningInfo") });
   }
 
   // Only premium users can report missing prices
@@ -172,17 +241,34 @@ export default class StationPrices extends ViewBase{
   }
 
   showStation(station, options, loadAvailability=true){
+    // A new station starts on the prices tab, the reload with the live status keeps the tab
+    if(!this.currentStation || this.currentStation.id != station.id) this.activeTab = "prices";
+    const previousChargePoint = this.currentChargePoint;
     this.chargePointsSortedByPower = this.sortChargePointsByPower(station.chargePoints);
-    this.currentChargePoint = this.chargePointsSortedByPower[0];
+    // Keep the selected charge point when the station is reloaded with the live status
+    this.currentChargePoint = (loadAvailability || !previousChargePoint) ? this.chargePointsSortedByPower[0] :
+      (this.chargePointsSortedByPower.find(cp=>cp.power == previousChargePoint.power && cp.plug == previousChargePoint.plug) || this.chargePointsSortedByPower[0]);
     this.renderCurrentChargePointTemplate();
+    this.renderTabs();
+    this.renderChargePointStatus();
+    this.stationConnectors.show(this.currentChargePoint);
     this.selectedChargePointChangedCallback();
     this.renderStationDetails(station);
 
     if(loadAvailability) this.loadStationWithAvailability(station, options);
   }
 
+  // Premium: live status of all sources (incl. paid external ones). Free: only the open data live status.
+  // The typical utilization is only requested where it's shown (premium).
   loadStationWithAvailability(station,options){
-    this.chargingStationRepo.getStationDetails(station.id,{ availability: (options.isPro || options.isMobilePremium), myVehicle: options.myVehicle }).then(data=>{
+    const premiumGate = this.sidebar.premiumGate;
+    this.chargingStationRepo.getStationDetails(station.id,{
+      availability: premiumGate.isPremium() ? "true" : "limited",
+      usage: !premiumGate.isRestricted(),
+      myVehicle: options.myVehicle
+    }).then(data=>{
+      // Another station was opened in the meantime
+      if(!this.currentStation || this.currentStation.id != data.id) return;
       this.showStation(data, options, false);
     });
   }
@@ -195,6 +281,8 @@ export default class StationPrices extends ViewBase{
     if(!value.supportedByVehicle) return;
     this.currentChargePoint = value;
     this.renderCurrentChargePointTemplate();
+    this.renderChargePointStatus();
+    this.stationConnectors.show(value);
     if(this.selectedChargePointChangedCallback) this.selectedChargePointChangedCallback(value);
   }
  

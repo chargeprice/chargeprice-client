@@ -2897,3 +2897,224 @@ button.landing-webapp-cta:disabled {
 .landing-web-note-cta:hover {
   text-decoration: underline;
 }
+
+/* Station details: "Prices" and "Connectors" tabs as a segmented control: a gray track,
+   the active tab is a raised white segment */
+.station-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 16px 0;
+  padding: 4px;
+  border-radius: 12px;
+  background: #eef0f3;
+}
+
+.station-tab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: #6b7280;
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+
+.station-tab:hover {
+  color: #374151;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.station-tab-active,
+.station-tab-active:hover {
+  background: #fff;
+  color: #1f2937;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+  cursor: default;
+}
+
+.station-tab-active i {
+  color: #276d9a;
+}
+
+.station-tab:focus-visible {
+  outline: 2px solid #276d9a;
+  outline-offset: 1px;
+}
+
+/* Inactivity warning and last activity below the charge points */
+#chargePointStatus:not(:empty) {
+  margin: -8px 0 12px;
+}
+
+.cp-status-row {
+  margin-top: 4px;
+  font-size: 0.9em;
+}
+
+.inactivity-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  background: #e05050;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Connectors tab */
+.evse-list {
+  border: 1px solid #e3e3e3;
+  border-radius: 8px;
+  padding: 4px 12px;
+}
+
+.evse-row {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 8px 0;
+  font-size: 0.9em;
+}
+
+.evse-row + .evse-row {
+  border-top: 1px solid #f0f0f0;
+}
+
+.evse-id {
+  font-family: monospace;
+  font-size: 1.05em;
+}
+
+/* Stays right-aligned when it wraps below the EVSE ID */
+.evse-status {
+  margin-left: auto;
+  text-align: right;
+}
+
+.evse-status-time {
+  margin-left: 4px;
+  color: #6b7280;
+}
+
+.evse-status-available { color: #2e9e44; }
+.evse-status-charging { color: #276d9a; }
+.evse-status-out-of-order { color: #d32f2f; }
+
+.connectors-upsell-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 8px;
+  white-space: normal;
+  font-weight: 600;
+}
+
+.connectors-divider {
+  margin: 20px 0 8px;
+}
+
+.utilization-header {
+  margin-bottom: 2px;
+}
+
+.utilization-days {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.utilization-day {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: none;
+  border-radius: 20px;
+  background: #f1f1f1;
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.utilization-readout {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e3e3e3;
+  font-size: 0.9em;
+}
+
+.utilization-readout-hour {
+  font-weight: 600;
+  color: #276d9a;
+}
+
+.utilization-chart {
+  margin-top: 8px;
+}
+
+.utilization-bars {
+  display: flex;
+  align-items: flex-end;
+  height: 120px;
+  border-bottom: 1px solid #ccc;
+}
+
+/* The slot is the (full height) hover target, the bar inside it the mark. 1px padding = 2px gap between bars. */
+.utilization-bar-slot {
+  flex: 1;
+  height: 100%;
+  padding: 0 1px;
+  display: flex;
+  align-items: flex-end;
+  cursor: pointer;
+}
+
+.utilization-bar {
+  width: 100%;
+  background: #7d9fc2;
+  border-radius: 4px 4px 0 0;
+}
+
+.utilization-bar-empty {
+  background: #e3e3e3;
+}
+
+.utilization-bar-now {
+  background: #4a7aab;
+}
+
+.utilization-bar-selected {
+  background: #1f4f75;
+}
+
+.utilization-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 0.8em;
+  color: #777;
+}
+
+.utilization-footnote {
+  margin: 8px 0 16px;
+}
+
+/* Free users: only the (fake) bars are blurred, the axis stays readable */
+.utilization-locked .utilization-bars {
+  filter: blur(6px);
+  border-bottom-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}

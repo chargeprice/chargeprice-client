@@ -11,8 +11,15 @@ export default class PricesSidebar extends ViewBase {
     return html`
       <div class="w3-container w3-margin-top">
         <div id="station-info"></div>
-        <div id="select-charge-point"></div>
       </div>
+      <div id="stationTabs"></div>
+      <div class="w3-container">
+        <div id="select-charge-point"></div>
+        <!-- Inactivity warning and last activity of the selected charge point -->
+        <div id="chargePointStatus"></div>
+      </div>
+      <div id="connectorsTabContent" style="display: none;"></div>
+      <div id="pricesTabContent">
       <div class="charge-summary-box">
         <div class="charge-summary-header-row">
           <label class="charge-summary-header">${this.t("myChargeHeader")}<span id="chargeSummaryBatteryRange"></span></label>
@@ -30,6 +37,7 @@ export default class PricesSidebar extends ViewBase {
 
       <div id="prices" class="no-user-select"></div> 
       <div id="priceFeedback" class="w3-margin-top w3-container w3-margin-bottom"></div>
+      </div>
       
       ${this.themeLoader.isDefaultTheme() ? html`
         <div @click="${()=>this.openProLink()}" class="w3-margin-top w3-container pc-main cp-clickable w3-padding" style="padding-bottom: 12px !important">
