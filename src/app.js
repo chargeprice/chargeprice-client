@@ -254,6 +254,7 @@ class App {
     const options = this.sidebar.chargingOptions();
 
     options.minPower = this.map.minPowerOfStations(options.minPower);
+    options.availabilityOnMap = this.sidebar.premiumGate.isPremium();
     this.map.rerender();
 
     const requestId = ++this.stationsRequestId;

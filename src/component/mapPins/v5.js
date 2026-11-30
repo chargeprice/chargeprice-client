@@ -45,7 +45,7 @@ export default class MapPinsV2 {
         `<div class="power-badge" style="background: ${this.colorForPower(highestPower)}; color: ${this.textColorForPower(highestPower)}; ${model.branding ? "width: 40px;" : "" }">
           ${highestPower}<span style="font-size: 0.8em"> kW</span>
         </div>` : ""}
-      ${countBadge ? `<div class="count-badge">${countBadge}</div>` : ""}
+      ${countBadge ? `<div class="count-badge" style="${this.countBadgeStyle(countBadge)}">${countBadge.value}</div>` : ""}
       <img class="pin" src="img/markers/V5/${pinFile}.svg?t=1" />
     </div>`;
 
@@ -115,9 +115,31 @@ export default class MapPinsV2 {
     else return "pin_red";
   }
 
+  // { value, available }: available is true/false with the live status (premium), otherwise null.
+  // With the live status the badge shows the number of available charge points, also at AC stations.
   countBadgeValue(model){
+    const availableCount = this.availableCount(model);
+    if(availableCount != null) return { value: availableCount, available: availableCount >= 1 };
+
     const fastChargerCount = this.fastChargerCount(model);
-    return fastChargerCount > 1 ? fastChargerCount : null;
+    return fastChargerCount > 1 ? { value: fastChargerCount, available: null } : null;
+  }
+
+  countBadgeStyle(countBadge){
+    if(countBadge.available === true) return "background: #17a572; color: #fff; border-color: #fff;";
+    if(countBadge.available === false) return "background: #f74a56; color: #fff; border-color: #fff;";
+    return "";
+  }
+
+  // Available charge points of the fast chargers or, at AC stations, of all supported charge points.
+  // null if the live status is unknown for all of them.
+  availableCount(model){
+    const supported = model.chargePoints.filter(cp=>cp.supportedByVehicle);
+    const fastChargers = supported.filter(cp=>cp.power >= this.dcLimitLowerLimit);
+    const relevant = fastChargers.length > 0 ? fastChargers : supported;
+    const known = relevant.filter(cp=>cp.availableCount != null);
+    if(known.length == 0) return null;
+    return known.reduce((sum,cp)=>sum + cp.availableCount, 0);
   }
 
   zIndex(model, maxPower, pricePreview, cheapestPrice){

@@ -117,6 +117,9 @@ export default class StationTariffs {
 
     if(options.minPower) query["filter[charge_points.power.gte]"] = options.minPower;
 
+    // Live status (charge_points.available_count) on the map, premium only
+    if(options.availabilityOnMap) query["availability"] = true;
+
     // Mobile devices struggle with rendering many markers
     if(this.customConfig.isMobileOrTablet()) query["page[size]"] = 200;
 
