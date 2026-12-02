@@ -2,9 +2,9 @@
 // See https://github.com/chargeprice/chargeprice-api-docs/blob/master/api/v1/charging_stations/show.md
 
 // Keys of charge_points.usage, in the order of the API (= order of the day selection)
-export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
-// Weekday key of the given date, e.g. "wednesday". Date#getDay starts with Sunday = 0.
+// Weekday key of the given date, e.g. "wed". Date#getDay starts with Sunday = 0.
 export function weekdayOf(date){
   return WEEKDAYS[(date.getDay() + 6) % 7];
 }

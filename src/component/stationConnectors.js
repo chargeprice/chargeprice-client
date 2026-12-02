@@ -29,6 +29,17 @@ const STATUS_TIME_LABELS = {
 
 const AXIS_HOURS = [0, 6, 12, 18, 23];
 
+// Translation keys per weekday key of the API, e.g. "weekdayMonday" (and "weekdayMondayShort")
+const WEEKDAY_LABELS = {
+  mon: "weekdayMonday",
+  tue: "weekdayTuesday",
+  wed: "weekdayWednesday",
+  thu: "weekdayThursday",
+  fri: "weekdayFriday",
+  sat: "weekdaySaturday",
+  sun: "weekdaySunday"
+};
+
 // Fake utilization curve, shown blurred to free users (the real one isn't requested for them)
 const PLACEHOLDER_UTILIZATION = [0.05, 0.03, 0.02, 0.02, 0.02, 0.03, 0.08, 0.15, 0.2, 0.25, 0.3, 0.45,
   0.55, 0.52, 0.5, 0.48, 0.55, 0.62, 0.6, 0.48, 0.3, 0.2, 0.12, 0.06];
@@ -207,7 +218,7 @@ export default class StationConnectors extends ViewBase {
   }
 
   weekdayKey(day){
-    return "weekday" + day.charAt(0).toUpperCase() + day.slice(1);
+    return WEEKDAY_LABELS[day];
   }
 
   onWeekdaySelected(day){

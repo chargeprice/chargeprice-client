@@ -13,9 +13,9 @@ function usageWith(values){
 const wednesday = (h, m=0) => new Date(2026, 10, 25, h, m);
 
 test('weekdayOf', () => {
-  expect(weekdayOf(wednesday(10))).toBe("wednesday");
-  expect(weekdayOf(new Date(2026, 10, 29))).toBe("sunday");
-  expect(weekdayOf(new Date(2026, 10, 30))).toBe("monday");
+  expect(weekdayOf(wednesday(10))).toBe("wed");
+  expect(weekdayOf(new Date(2026, 10, 29))).toBe("sun");
+  expect(weekdayOf(new Date(2026, 10, 30))).toBe("mon");
 });
 
 test('hasUsageData', () => {
@@ -23,7 +23,7 @@ test('hasUsageData', () => {
   expect(hasUsageData(usageWith({}))).toBe(false);
   const values = new Array(24).fill(null);
   values[3] = 0;
-  expect(hasUsageData(usageWith({ sunday: values }))).toBe(true);
+  expect(hasUsageData(usageWith({ sun: values }))).toBe(true);
 });
 
 test('lastActivityOf takes the latest status change', () => {
