@@ -25,9 +25,14 @@ export default class PricesSidebar extends ViewBase {
           <label class="charge-summary-header">${this.t("myChargeHeader")}<span id="chargeSummaryBatteryRange"></span></label>
           <span id="batteryRangeEditButton"></span>
         </div>
+        <!-- Switch "Set parking time" -->
+        <div id="chargingModeToggle"></div>
         <div id="parameterNote" class="w3-medium"></div>
         <!-- Static, the slider is created once and only shown/hidden -->
         <div id="batteryRangeEditor" class="charge-summary-editor" style="display: none;">
+          <!-- Start time and, in parking time mode, the parking end time -->
+          <div id="chargingTimeControls"></div>
+          <div id="batteryLevelLabel"></div>
           <div id="batteryRange"></div>
           <div class="w3-small charge-summary-editor-info">${this.t("batteryRangeSimulationInfo")}</div>
         </div>

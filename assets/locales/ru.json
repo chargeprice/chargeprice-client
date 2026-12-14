@@ -291,5 +291,15 @@
   "weekdaySaturday": "Saturday",
   "weekdaySaturdayShort": "Sa",
   "weekdaySunday": "Sunday",
-  "weekdaySundayShort": "Su"
+  "weekdaySundayShort": "Su",
+  "chargingModeSetParkingTime": "Set parking time",
+  "chargingStartButton": "Start: {0}",
+  "parkUntilButton": "Park until: {0}",
+  "parkUntilSelectionHeader": "Until when are you parking?",
+  "startTimeReset": "Reset to now",
+  "batteryLevelRange": "Battery start → end level",
+  "batteryLevelRangeMax": "Battery start → end level (max. {0}%)",
+  "chargingTimeSummary": "{0} charging ({1} → {2})",
+  "idleTimeSummary": "+{0} idle (until {1})",
+  "idleDuration": "+{0} idle"
 }

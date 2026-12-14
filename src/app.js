@@ -133,7 +133,11 @@ class App {
       // The prices on the map also depend on the battery range
       this.scheduleStationsUpdate();
     });
-    this.sidebar.stationPrices.onStartTimeChanged(()=>this.updatePrices());
+    this.sidebar.stationPrices.onStartTimeChanged(()=>{
+      this.updatePrices();
+      // The prices on the map also depend on the start time and, in parking time mode, the parking time
+      this.scheduleStationsUpdate();
+    });
     this.sidebar.stationPrices.onSelectedChargePointChanged(()=>this.selectedChargePointChanged());
     this.locationSearch.onResultSelected(coords=>{
       this.map.centerLocation(coords);
@@ -378,6 +382,8 @@ class App {
     if(tripRange){
       options.batteryRange = tripRange;
       options.tripBatteryRange = tripRange;
+      // The charging stop of the route defines when to stop charging
+      options.chargingMode = "battery_target";
     }
     return options;
   }
@@ -414,6 +420,9 @@ class App {
     if(cpDurationAndEnergy == null) return;
     options.chargePointDuration = cpDurationAndEnergy.duration
     options.chargePointEnergy = cpDurationAndEnergy.energy
+    // Only set in parking time mode: time parked after charging, and the highest reachable battery level
+    options.chargePointIdleDuration = cpDurationAndEnergy.idle_duration || 0;
+    options.parkingTimeBatteryLimit = cpDurationAndEnergy.parking_time_battery_limit != null ? cpDurationAndEnergy.parking_time_battery_limit : null;
 
     const prices = this.currentStationTariffs.reduce((memo,tariff)=>{
       const chargePointPrice = this.findBySelectedChargePoint(tariff.chargePointPrices, selectedCP);

@@ -104,6 +104,9 @@ export default class Sidebar extends ViewBase {
       myVehicle: this.myVehicle.getVehicle(),
       displayedCurrency: this.currency.getDisplayedCurrency(),
       startTime: this.stationPrices.getStartTime(),
+      // Only used with a vehicle (battery range)
+      chargingMode: this.stationPrices.getChargingMode(),
+      parkingDuration: this.stationPrices.getParkingDuration(),
       chargePoint: this.stationPrices.getCurrentChargePoint(),
       cpoFilterChargeprice: this.cpoFilter.getSelectedCpoIds(),
       facilities: settingsModel.facilities,

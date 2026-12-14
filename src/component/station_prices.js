@@ -7,6 +7,7 @@ import StationDetailsView from '../views/stationDetails';
 import StationConnectors from './stationConnectors';
 import GenericPopup from '../modal/genericPopup';
 import { lastActivityOf } from '../helper/liveStatus';
+import { BATTERY_TARGET, PARKING_TIME, parkingDuration, timeOfDayAfter, maxBatteryEnd } from '../helper/chargingMode';
 
 export default class StationPrices extends ViewBase{
   constructor(sidebar,depts) {
@@ -23,11 +24,166 @@ export default class StationPrices extends ViewBase{
     this.batteryRangeEditorOpen = false;
     // At a charging stop of a planned route the battery range comes from the route, it can't be edited here
     this.isTripBatteryRange = false;
+    // Battery target (charge until the battery end level) or parking time (charge while parked)
+    this.chargingMode = localStorage.getItem("chargingMode") == PARKING_TIME ? PARKING_TIME : BATTERY_TARGET;
+    // parking_time_battery_limit of the selected charge point, caps the battery end level in parking time mode
+    this.parkingTimeBatteryLimit = null;
+    // Charging time of the selected charge point, the default parking time when switching to parking time mode
+    this.lastChargePointDuration = null;
+    // The charging mode needs a vehicle (battery range), otherwise only energy and duration are known
+    this.hasVehicle = false;
     // "prices" or "connectors"
     this.activeTab = "prices";
     this.stationConnectors = new StationConnectors(sidebar, depts);
     this.initBatteryRangeSlider();
     this.renderBatteryRangeEditButton();
+  }
+
+  // ---------- Charging mode ----------
+
+  getChargingMode(){
+    return this.chargingMode;
+  }
+
+  isParkingTimeMode(){
+    return this.chargingMode == PARKING_TIME && this.hasVehicle && !this.isTripBatteryRange;
+  }
+
+  // Switch "Set parking time": on = parking time mode, off = battery target mode
+  chargingModeToggleTemplate(){
+    if(!this.hasVehicle || this.isTripBatteryRange) return "";
+    const parking = this.chargingMode == PARKING_TIME;
+
+    return html`
+      <label class="charging-mode-switch cp-clickable">
+        <input type="checkbox" .checked="${parking}" @change="${(e)=>this.onChargingModeChanged(e.target.checked ? PARKING_TIME : BATTERY_TARGET)}">
+        <span class="charging-mode-switch-track"></span>
+        <span>${this.t("chargingModeSetParkingTime")}</span>
+      </label>
+    `;
+  }
+
+  onChargingModeChanged(mode){
+    if(mode == this.chargingMode) return;
+
+    if(mode == PARKING_TIME){
+      // The start and the calculated end of the battery target mode are locked in,
+      // the start doesn't move with the current time anymore
+      const start = this.getStartTime();
+      this.startTimeRepo.set(start);
+      this.setParkingEndTime(timeOfDayAfter(start, this.lastChargePointDuration || 60));
+    }
+    else {
+      // Back to now, the battery end level that was shown stays
+      this.startTimeRepo.set(null);
+      this.storeBatteryRange(this.getDisplayedBatteryRange());
+      this.applyBatteryLimit(null);
+    }
+
+    this.chargingMode = mode;
+    localStorage.setItem("chargingMode", mode);
+    this.analytics.log('event', 'charging_mode_changed', { mode: mode });
+
+    // Switching the mode opens the settings
+    this.batteryRangeEditorOpen = true;
+    this.renderBatteryRangeEditButton();
+    if(this.startTimeChangedCallback) this.startTimeChangedCallback();
+  }
+
+  // Parking time mode: time of day (minutes since midnight) until the car is parked
+  getParkingEndTime(){
+    const stored = localStorage.getItem("parkingEndTime");
+    if(stored != null) return parseInt(stored);
+    return timeOfDayAfter(this.getStartTime(), 60);
+  }
+
+  setParkingEndTime(value){
+    localStorage.setItem("parkingEndTime", value);
+  }
+
+  // Total parking time (charging + idle) in minutes
+  getParkingDuration(){
+    return parkingDuration(this.getStartTime(), this.getParkingEndTime());
+  }
+
+  selectParkingEndTime(){
+    new StartTimeSelection(this.depts).show(this.getParkingEndTime(), (result)=>{
+      this.setParkingEndTime(result);
+      if(this.startTimeChangedCallback) this.startTimeChangedCallback();
+      this.analytics.log('event', 'parking_end_time_changed', { new_value: result });
+    }, { header: this.t("parkUntilSelectionHeader"), allowCurrentTime: false });
+  }
+
+  resetStartTime(){
+    this.startTimeRepo.set(null);
+    this.analytics.log('event', 'time_of_day_reset');
+    if(this.startTimeChangedCallback) this.startTimeChangedCallback();
+  }
+
+  hasCustomStartTime(){
+    return this.startTimeRepo.get() != null;
+  }
+
+  // Above the battery slider: the start and, in parking time mode, the parking end time
+  chargingTimeControlsTemplate(){
+    const parking = this.isParkingTimeMode();
+
+    return html`
+      <div class="charging-time-controls">
+        <button class="charging-time-button pc-secondary" @click="${()=>this.selectStartTime()}">
+          ${this.sf(this.t("chargingStartButton"), this.h().timeOfDay(this.getStartTime()))}
+          <i class="fa fa-pencil charging-time-edit"></i>
+        </button>
+        ${parking ? html`
+          <i class="fa fa-long-arrow-right"></i>
+          <button class="charging-time-button pc-secondary" @click="${()=>this.selectParkingEndTime()}">
+            ${this.sf(this.t("parkUntilButton"), this.h().timeOfDay(this.getParkingEndTime()))}
+            <i class="fa fa-pencil charging-time-edit"></i>
+          </button>
+        ` : ""}
+        ${!parking && this.hasCustomStartTime() ? html`
+          <i class="fa fa-refresh cp-clickable charging-time-reset" title="${this.t("startTimeReset")}" @click="${()=>this.resetStartTime()}"></i>
+        ` : ""}
+      </div>
+    `;
+  }
+
+  // e.g. "Battery start → end level (max. 60%)   20% → 60%", the levels are updated while dragging
+  batteryLevelLabelTemplate(){
+    const max = maxBatteryEnd(this.parkingTimeBatteryLimit);
+    const text = this.isParkingTimeMode() && max < 100 ? this.sf(this.t("batteryLevelRangeMax"), max) : this.t("batteryLevelRange");
+    const range = this.getDisplayedBatteryRange();
+    return html`
+      <div class="w3-small charging-battery-label">
+        <span>${text}</span>
+        <b class="charging-battery-values">${range[0]}% → ${range[1]}%</b>
+      </div>
+    `;
+  }
+
+  renderBatteryLevelLabel(){
+    render(this.batteryLevelLabelTemplate(), this.getEl("batteryLevelLabel"));
+  }
+
+  renderChargingControls(){
+    render(this.chargingModeToggleTemplate(), this.getEl("chargingModeToggle"));
+    render(this.chargingTimeControlsTemplate(), this.getEl("chargingTimeControls"));
+    this.renderBatteryLevelLabel();
+  }
+
+  // Parking time mode: the battery end level can't go beyond what's reachable within the parking time.
+  // The range the user selected stays stored, only the shown end level is capped.
+  applyBatteryLimit(limit){
+    this.parkingTimeBatteryLimit = limit;
+    const max = maxBatteryEnd(limit);
+    const slider = this.batterySlider.noUiSlider;
+    slider.updateOptions({ padding: [0, 100 - max] }, false);
+
+    const range = this.getBatteryRange();
+    slider.set([range[0], Math.min(range[1], max)], false);
+
+    this.batterySlider.classList.toggle("battery-slider-limited", max < 100);
+    this.batterySlider.style.setProperty("--battery-limit", `${max}%`);
   }
 
   batteryRangeEditButtonTemplate(){
@@ -64,8 +220,11 @@ export default class StationPrices extends ViewBase{
 
     this.batterySlider.noUiSlider.on('update', ()=>this.renderBatteryRangeValues());
 
-    this.batterySlider.noUiSlider.on('end', ()=>{
-      this.storeBatteryRange();
+    this.batterySlider.noUiSlider.on('end', (values, handle)=>{
+      const shown = this.getDisplayedBatteryRange();
+      // Moving only the start keeps the selected end level, even if a parking time limit caps the shown one
+      const end = handle == 0 ? Math.max(this.getBatteryRange()[1], shown[0] + 1) : shown[1];
+      this.storeBatteryRange([shown[0], end]);
       const range = this.getBatteryRange();
 
       this.analytics.log('event', 'battery_changed',{
@@ -79,12 +238,19 @@ export default class StationPrices extends ViewBase{
 
   // Shown in the header, e.g. "My charge: 20-80%", updated live while dragging
   renderBatteryRangeValues(){
+    this.renderBatteryLevelLabel();
     if(this.isTripBatteryRange) return;
-    const range = this.getBatteryRange();
+    const range = this.getDisplayedBatteryRange();
     this.getEl("chargeSummaryBatteryRange").innerText = `: ${range[0]}-${range[1]}%`;
   }
 
+  // Selected battery range, sent to the API. In parking time mode the end level might be capped on the slider.
   getBatteryRange(){
+    return this.getStoredOrDefaultBatteryRange();
+  }
+
+  // Battery range as shown on the slider
+  getDisplayedBatteryRange(){
     return this.batterySlider.noUiSlider.get().map(v=>parseInt(v));
   }
 
@@ -95,24 +261,19 @@ export default class StationPrices extends ViewBase{
     else return this.defaultBatteryRange;
   }
 
-  storeBatteryRange(){
-    localStorage.setItem("batteryRange",JSON.stringify(this.getBatteryRange()));
+  storeBatteryRange(range){
+    localStorage.setItem("batteryRange",JSON.stringify(range));
   }
 
   onBatteryRangeChanged(callback){
     this.batteryChangedCallback = callback;
   }
 
+  // The idle time line is only shown from a full minute on, below it would read "+0h 0min"
   parameterNoteTempl(obj){
     return html`
       <div class="charge-summary">
-        <span class="charge-summary-item">
-          <i class="fa fa-clock-o"></i>
-          <span class="link-text" @click="${()=>this.selectStartTime()}">${this.h().timeOfDay(this.getStartTime())}</span>
-          &rarr;
-          ${this.h().timeOfDay(this.getEndTime(obj.chargePointDuration))}
-          <span class="w3-text-gray">(${this.h().time(obj.chargePointDuration)})</span>
-        </span>
+        ${this.chargingTimeSummaryTemplate(obj)}
         <span class="charge-summary-item">
           <i class="fa fa-bolt"></i>
           ${this.h().int(obj.chargePointEnergy)} kWh
@@ -124,7 +285,35 @@ export default class StationPrices extends ViewBase{
             ${this.sf(this.t("routeChargeStopBatteryRange"), obj.tripBatteryRange[0], obj.tripBatteryRange[1])}
           </span>
         ` : ""}
+        ${this.isParkingTimeMode() && obj.chargePointIdleDuration >= 1 ? html`
+          <span class="charge-summary-item charge-summary-idle">
+            ${this.sf(this.t("idleTimeSummary"), this.h().time(obj.chargePointIdleDuration), this.h().timeOfDay(this.getParkingEndTime()))}
+          </span>
+        ` : ""}
       </div>
+    `;
+  }
+
+  // Both modes: e.g. "30min charging (18:00 → 18:30)". In parking time mode the idle time follows in an extra line.
+  // In battery target mode a custom start time is highlighted, so it's clear that it's not now.
+  chargingTimeSummaryTemplate(obj){
+    const customStart = !this.isParkingTimeMode() && this.hasCustomStartTime() && !this.isTripBatteryRange;
+    const start = html`<span class="${customStart ? "charge-summary-custom-time" : ""}">${this.h().timeOfDay(this.getStartTime())}</span>`;
+    // The API returns fractions of minutes. Rounded like the parking end time, otherwise both could be 1 minute apart.
+    const duration = Math.round(obj.chargePointDuration);
+    const parts = [
+      this.h().time(duration),
+      start,
+      this.h().timeOfDay(this.getEndTime(duration))
+    ];
+    // Placeholders of the translation, e.g. "{0} charging ({1} → {2})", replaced by text or markup
+    const text = this.t("chargingTimeSummary").split(/\{(\d)\}/).map((piece, idx)=>idx % 2 == 1 ? parts[parseInt(piece)] : piece);
+
+    return html`
+      <span class="charge-summary-item">
+        <i class="fa fa-clock-o"></i>
+        ${text}
+      </span>
     `;
   }
 
@@ -287,11 +476,16 @@ export default class StationPrices extends ViewBase{
   }
  
   updateStationPrice(station,prices,options){
+    this.isTripBatteryRange = !!options.tripBatteryRange;
+    this.hasVehicle = !!options.myVehicle;
+    this.lastChargePointDuration = options.chargePointDuration;
+    this.applyBatteryLimit(this.isParkingTimeMode() ? options.parkingTimeBatteryLimit : null);
     render(this.parameterNoteTempl(options),this.getEl("parameterNote"));
     // At a charging stop of a planned route this is the battery range of the stop
-    this.getEl("chargeSummaryBatteryRange").innerText = options.batteryRange ? `: ${options.batteryRange[0]}-${options.batteryRange[1]}%` : "";
-    this.isTripBatteryRange = !!options.tripBatteryRange;
+    const shownRange = options.tripBatteryRange || (options.batteryRange ? this.getDisplayedBatteryRange() : null);
+    this.getEl("chargeSummaryBatteryRange").innerText = shownRange ? `: ${shownRange[0]}-${shownRange[1]}%` : "";
     this.renderBatteryRangeEditButton();
+    this.renderChargingControls();
 
     const sortedPrices = prices.sort((a,b)=>this.sortPrice(a.price, b.price));
     new PriceListView(this.depts,this.sidebar).render(sortedPrices, options, station, "prices")

@@ -222,6 +222,11 @@ export default class StationTariffs {
 
     if(options.myVehicle){
       jsonOptions.battery_range = options.batteryRange
+      // Parking time: charge within the given total parking time (charging + idle), see charge_prices docs
+      if(options.chargingMode == "parking_time"){
+        jsonOptions.charging_mode = "parking_time";
+        jsonOptions.duration = options.parkingDuration;
+      }
     }
     else {
       jsonOptions.energy = options.kwh
@@ -301,6 +306,12 @@ export default class StationTariffs {
       vehicle: options.myVehicle,
       tariffs: options.myTariffs,
       charging_stations: stations.map(s=>{ return {id: s.id, type: "charging_station"} })
+    }
+
+    // Parking time: prices for charging within the total parking time (charging + idle), see charge_prices/bulk docs
+    if(options.chargingMode == "parking_time"){
+      body.charging_mode = "parking_time";
+      body.duration = Math.round(options.parkingDuration);
     }
 
     return new JsonApiSerializer(body,["vehicle","tariffs","charging_stations"]).serialize();

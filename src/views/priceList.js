@@ -342,6 +342,9 @@ export default class PriceListView extends ViewBase {
     if(price.price == null) return "";
     const energy = this.options.chargePointEnergy;
     const duration = this.options.chargePointDuration;
+    // Parking time mode: parked after charging, relevant for blocking or parking fees.
+    // Below a minute it would be shown as "0min", so it's not shown.
+    const idleDuration = this.options.chargePointIdleDuration;
 
     return html`
       <div class="tariff-details-row tariff-details-total">
@@ -349,6 +352,7 @@ export default class PriceListView extends ViewBase {
           ${this.t("tariffDetailsTotal")}
           <i class="fa fa-info-circle cp-clickable price-header-info" @click="${(e)=>this.onShowTotalCostInfo(e)}"></i>
           ${energy && duration ? html`<div class="w3-small tariff-details-condition">${this.h().int(energy)} kWh · ${this.h().time(duration)}</div>` : ""}
+          ${idleDuration >= 1 ? html`<div class="w3-small tariff-details-condition">${this.sf(this.t("idleDuration"), this.h().time(idleDuration))}</div>` : ""}
         </div>
         <div class="tariff-details-price">${this.h().dec(price.price)} ${this.currency.getDisplayedCurrency()}</div>
       </div>
