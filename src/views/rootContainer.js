@@ -46,6 +46,9 @@ export default class RootContainer extends ViewBase {
           </button>
 
           <div class="top-bar-right">
+            <button type="button" id="favorites-button" class="w3-button w3-hover-dark-gray w3-bar-item top-bar-favorites" title="${this.t("favHeader")}" aria-label="${this.t("favHeader")}" @click="${()=>this.sidebar.open("favorites")}">
+              <i class="fa fa-heart"></i>
+            </button>
             ${this.accountTemplate()}
             <div id="color-mode-switch" class="w3-bar-item color-mode-switch" role="radiogroup" aria-label="Color mode">
               ${[["light","fa-sun","Light"],["dark","fa-moon","Dark"],["system","fa-desktop","System"]].map(([mode, icon, label])=>html`
@@ -96,6 +99,7 @@ export default class RootContainer extends ViewBase {
               <div id="manageMyTariffsContent" class="w3-row"></div>
               <div id="cpoFilterContent" class="w3-row"></div>
               <div id="vehicleSelectionContent" class="w3-row"></div>
+							<div id="favoritesContent"></div>
 							<div id="userProfileContent" class="w3-margin-top"></div>
           </div>
 

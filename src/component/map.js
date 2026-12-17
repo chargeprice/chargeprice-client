@@ -3,6 +3,7 @@ require('leaflet.awesome-markers');
 import MapPinsV5 from './mapPins/v5.js';
 import { TRIP_SEGMENT_COLORS } from '../helper/tripColors.js';
 import { getMyPlaces, PLACE_TYPES } from '../helper/myPlaces.js';
+import { getFavorites, onFavoritesChanged } from '../helper/favorites.js';
 
 export const defaultLocations = {
 	PARIS: {
@@ -61,6 +62,31 @@ export default class Map {
     this.myPlaces.addTo(this.component);
     this.renderMyPlaces();
     window.addEventListener("cp-my-places-changed", ()=>this.renderMyPlaces());
+
+    // Favorite stations: own layer, so they stay visible at every zoom level and with every filter
+    this.favoriteStations = L.layerGroup([]);
+    this.favoriteStations.addTo(this.component);
+    this.renderFavoriteStations();
+    onFavoritesChanged(()=>this.renderFavoriteStations());
+  }
+
+  renderFavoriteStations(){
+    this.favoriteStations.clearLayers();
+    getFavorites().pois.forEach(poi=>{
+      const icon = L.divIcon({
+        className: "fav-marker",
+        html: `<div class="fav-marker-inner"><i class="fa fa-heart"></i></div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+      // The name comes from the API: set as text, never as HTML
+      const label = document.createElement("span");
+      label.textContent = poi.name;
+      L.marker([poi.latitude, poi.longitude], { icon: icon, zIndexOffset: 8000 })
+        .bindTooltip(label, { direction: "top", offset: [0, -13] })
+        .on("click", ()=>this.eventBus.publish("favorite.station", Object.assign({ keepView: true }, poi)))
+        .addTo(this.favoriteStations);
+    });
   }
 
   renderMyPlaces(){
@@ -76,7 +102,7 @@ export default class Map {
         iconAnchor: [16, 16]
       });
       L.marker([place.latitude, place.longitude], { icon: icon, zIndexOffset: 9000, title: place.address, keyboard: false })
-        .bindTooltip(place.address, { direction: "top", offset: [0, -16] })
+        .bindTooltip(Object.assign(document.createElement("span"), { textContent: place.address }), { direction: "top", offset: [0, -16] })
         .addTo(this.myPlaces);
     });
   }

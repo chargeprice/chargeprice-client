@@ -111,7 +111,7 @@ html.dark .noUi-marker { background: var(--dm-border); }
 
 /* App-specific light boxes (assets/css/style.css) */
 html.dark .price-row,
-html.dark .charge-summary-box,
+
 html.dark .welcome-vehicle-hint,
 html.dark .welcome-hero-light,
 html.dark .paywall-emc-secondary,

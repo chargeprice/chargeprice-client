@@ -299,6 +299,12 @@ export default class StationPrices extends ViewBase{
     render(this.feedbackTemplate({options: options, station: station, prices: sortedPrices}),this.getEl("priceFeedback")); 
   }
 
+  // No plug for the selected EV: no prices of a previous station may stay visible
+  showIncompatible(){
+    ["prices", "parameterNote", "priceFeedback"].forEach(id=>render("", this.getEl(id)));
+    render(html`<label class="w3-tag w3-light-blue-grey w3-margin-top"><i class="fa fa-info"></i> ${this.t("evIncompatible")}</label>`, this.getEl("priceInfo"));
+  }
+
   renderStationDetails(station){
     this.currentStation = station;
     const tripAction = this.sidebar.routePlanner ? this.sidebar.routePlanner.chargeStopActionTemplate(station) : "";

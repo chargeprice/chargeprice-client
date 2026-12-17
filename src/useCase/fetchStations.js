@@ -1,5 +1,6 @@
 
 import StationTariffs from '../repository/station_tariffs'
+import { matchesStation, matchesPrice } from '../helper/mapFilters'
 const haversine = require('haversine')
 
 export default class FetchStations {
@@ -13,9 +14,17 @@ export default class FetchStations {
 
   async list(northEast, southWest,options){
 
-    const stations = (await this.stationTariffsRepo.getStations(northEast, southWest,options)).stations;
+    const filters = options.mapFilters;
+    let stations = (await this.stationTariffsRepo.getStations(northEast, southWest,options)).stations;
+    if(filters) stations = stations.filter(s=>matchesStation(s, filters, options.minPower));
     const mapCenter = this.mapCenter(northEast, southWest);
     const indexedPricePreviews = await this.fetchIndexedPricePreviewForStations(stations,options, mapCenter);
+
+    // Price filters need the prices on the map (premium) and a vehicle
+    if(filters && options.pricesOnMap && options.myVehicle){
+      const prices = indexedPricePreviews.prices || {};
+      stations = stations.filter(s=>matchesPrice(prices[s.id], filters));
+    }
 
     return {
       stations: stations,

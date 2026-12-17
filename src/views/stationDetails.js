@@ -4,6 +4,7 @@ import ViewBase from '../component/viewBase';
 import GenericPopup from '../modal/genericPopup';
 import FACILITIES from '../helper/facilities';
 import { isExpertMode } from '../helper/expertMode';
+import { isFavorite, toggleFavorite, poiEntry } from '../helper/favorites';
 export default class StationDetailsView extends ViewBase {
   constructor(depts) {
     super(depts);
@@ -17,6 +18,7 @@ export default class StationDetailsView extends ViewBase {
     const url = `${this.customConfig.isIOS() ? 'maps' : 'https' }://maps.google.com/maps?daddr=${station.latitude},${station.longitude}&ll=`;
     return html`
       ${extra || ""}
+      ${this.heroTemplate(station)}
       <label class="w3-margin-top">${station.address}</label><br>
 
       <div class="cp-margin-top-small">
@@ -44,10 +46,79 @@ export default class StationDetailsView extends ViewBase {
         </span>` : ""}
 
         ${this.facilitiesTemplate(station)}
+        ${this.poiInfoTemplate(station)}
 
         ${isExpertMode() ? this.expertTemplate(station) : ""}
         ${this.customConfig.isInternalMode() ? this.internalTemplate(station) : ""}
       </div>
+    `;
+  }
+
+  // Photo area (placeholder: the API has no photos yet), live status and favorite button
+  heroTemplate(station){
+    const favorite = isFavorite("pois", station.id);
+    const status = this.stationStatus(station);
+    const streetView = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${station.latitude},${station.longitude}`;
+    return html`
+      <div class="poi-hero">
+        <i class="fa fa-charging-station poi-hero-icon" aria-hidden="true"></i>
+        <span class="poi-hero-note"><i class="fa fa-camera"></i> ${this.t("poiPhotoSoon")}</span>
+        <a class="poi-hero-link" href="${streetView}" target="_blank" rel="noopener noreferrer"><i class="fa fa-street-view"></i> Street View</a>
+        <span class="poi-status ${status.level}"><i class="fa fa-circle"></i> ${status.text}</span>
+        <button type="button" class="fav-heart poi-fav ${favorite ? "active" : ""}" aria-pressed="${favorite}"
+          title="${this.t(favorite ? "favRemove" : "favAdd")}" aria-label="${this.t(favorite ? "favRemove" : "favAdd")}"
+          @click="${()=>this.onToggleFavorite(station)}"><i class="fa fa-heart"></i></button>
+      </div>
+    `;
+  }
+
+  // Real data: free charging points, only known with Premium and for connected stations
+  stationStatus(station){
+    const known = (station.chargePoints || []).filter(cp=>cp.availableCount != null);
+    if(known.length == 0) return { level: "unknown", text: this.t("poiStatusUnknown") };
+    const free = known.reduce((sum, cp)=>sum + cp.availableCount, 0);
+    const total = known.reduce((sum, cp)=>sum + cp.count, 0);
+    if(free == 0) return { level: "busy", text: this.t("poiStatusBusy") };
+    return { level: "free", text: this.sf(this.t("poiStatusFree"), free, total) };
+  }
+
+  onToggleFavorite(station){
+    toggleFavorite("pois", poiEntry(station));
+    if(this.root) this.render(station, this.root, this.extra);
+  }
+
+  // Key facts (real), then opening hours and utilization (examples, labelled as preview)
+  poiInfoTemplate(station){
+    const count = (station.chargePoints || []).reduce((sum, cp)=>sum + (cp.count || 0), 0);
+    const parkingKey = { parking_lot: "poiParkingLot", parking_garage: "poiParkingGarage", underground_parking_garage: "poiParkingUnderground", on_street: "poiParkingStreet", on_driveway: "poiParkingDriveway", along_motorway: "poiParkingMotorway" }[station.parkingType];
+    const facts = [
+      ["fa-plug", this.t("poiPoints"), count],
+      ["fa-parking", this.t("poiParking"), parkingKey ? this.t(parkingKey) : null],
+      ["fa-rotate", this.t("poiUpdated"), station.updatedAt ? dayjs(station.updatedAt).format("DD.MM.YYYY") : null]
+    ].filter(f=>f[2]);
+    return html`
+      <div class="poi-facts">
+        ${facts.map(([icon, label, value])=>html`<div class="poi-fact"><i class="fa ${icon}"></i><span><small>${label}</small>${value}</span></div>`)}
+      </div>
+      <details class="poi-more">
+        <summary><i class="fa fa-chart-column"></i> ${this.t("poiMore")} <span class="account-mock-chip">${this.t("accountMockBadge")}</span></summary>
+        <div class="poi-more-title"><i class="fa fa-clock"></i> ${this.t("poiHours")}</div>
+        <div class="poi-hours"><span>${this.t("poiEveryDay")}</span><strong>00:00 – 24:00</strong></div>
+        <div class="poi-more-title"><i class="fa fa-chart-column"></i> ${this.t("poiUtilization")}</div>
+        ${this.utilizationTemplate()}
+      </details>
+    `;
+  }
+
+  // Example values, the same for every station: the API has no utilization data yet
+  utilizationTemplate(){
+    const values = [8, 6, 5, 5, 6, 10, 22, 38, 46, 42, 40, 48, 57, 52, 45, 47, 58, 74, 81, 66, 47, 32, 20, 12];
+    const now = new Date().getHours();
+    return html`
+      <div class="poi-chart" role="img" aria-label="${this.t("poiUtilization")}">
+        ${values.map((v, hour)=>html`<span class="poi-bar ${hour == now ? "now" : ""}" style="height:${v}%" title="${hour}:00 · ${v} %"></span>`)}
+      </div>
+      <div class="poi-chart-axis"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>
     `;
   }
 
@@ -132,6 +203,8 @@ export default class StationDetailsView extends ViewBase {
   }
 
   render(station,root,extra){
+    this.root = root;
+    this.extra = extra;
     render(this.template(station, extra),document.getElementById(root));
   }
 

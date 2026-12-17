@@ -123,7 +123,8 @@ export default class StationTariffs {
     // Mobile devices struggle with rendering many markers
     if(this.customConfig.isMobileOrTablet()) query["page[size]"] = 200;
 
-    if(options.myVehicle){
+    const evOnly = !options.mapFilters || options.mapFilters.evOnly;
+    if(options.myVehicle && evOnly){
       query["filter[charge_points.plug.in]"]= this.defaultPlugs.concat(options.myVehicle.dcChargePorts);
     }
 
@@ -287,6 +288,8 @@ export default class StationTariffs {
       parkingDescription: data.parkingDescription,
       sourceLabel:      data.sourceLabel,
       facilities:        data.facilities || [],
+      parkingType:       data.parkingType,
+      updatedAt:         data.updatedAt,
     }
   }
 
@@ -297,7 +300,7 @@ export default class StationTariffs {
       start_time: options.startTime,
       currency: options.displayedCurrency,
       allow_unbalanced_load: options.allowUnbalancedLoad,
-      include_direct_payment: true,
+      include_direct_payment: !(options.mapFilters && options.mapFilters.walletOnly),
       vehicle: options.myVehicle,
       tariffs: options.myTariffs,
       charging_stations: stations.map(s=>{ return {id: s.id, type: "charging_station"} })
@@ -313,6 +316,7 @@ export default class StationTariffs {
       plug:  hash.plug,
       availableCount: hash.available_count,
       count: hash.count,
+      energyType: hash.energy_type,
       evseIds: hash.evse_ids || [],
       energyType: hash.energy_type,
       inactivityWarning: !!hash.inactivity_warning,

@@ -330,6 +330,12 @@ class App {
       this.scheduleStationsUpdate();
     });
 
+    eventBus.subscribe("favorite.station", (poi)=>{
+      if(!poi.keepView) this.map.centerLocation(poi, 15);
+      this.map.changeSelectedStation(poi);
+      this.tripStationSelected(poi);
+    });
+
     this.sidebar.routePlanner.onChargeStopReplaced(()=>{
       this.sidebar.stationPrices.refreshStationDetails();
       // The station is now a charging stop, so its prices use the battery range of the stop
@@ -403,6 +409,14 @@ class App {
   async updatePrices() {
     // E.g. the battery range changed before any station was opened
     if(!this.currentStation) return;
+
+    // With the EV filter off, stations without a plug for the selected EV can be opened: no prices there
+    if(!this.currentStation.chargePoints.some(cp=>cp.supportedByVehicle)){
+      this.currentStationTariffs = [];
+      this.currentStationMeta = { charge_points: [] };
+      this.sidebar.stationPrices.showIncompatible();
+      return;
+    }
 
     await this.withNetwork(async ()=>{
       const options = this.stationChargingOptions();

@@ -207,9 +207,18 @@ html.dark .lang-menu-item.active { color: #4da3ff; }
 }
 
 /* Disclaimer always visible at the bottom of the left panel */
-#preferences { display: flex; flex-direction: column; }
-#preferences[style*="none"] { display: none !important; }
-#preferences > #searchContent, #preferences > #routeContent, #preferences > #settingsContent { flex: 0 0 auto; }
+/* The app shows the panel with an inline "display: block": keep it a column so the disclaimer
+   sticks to the bottom. Without inline style, phones keep it hidden (style.css). */
+#preferences { flex-direction: column; }
+#preferences[style*="block"] { display: flex !important; }
+@media (min-width: 501px) {
+  #preferences:not([style*="none"]) { display: flex !important; }
+}
+/* Phones: full-screen panels below the 52px top bar (43px in style.css) */
+@media (max-width: 500px) {
+  #preferences, #sidebar { height: calc(100% - 52px) !important; }
+}
+#preferences > .w3-bar, #preferences > .preferences-disclaimer, #preferences > #searchContent, #preferences > #routeContent, #preferences > #settingsContent { flex: 0 0 auto; }
 .preferences-disclaimer {
   position: sticky; bottom: 0; margin-top: auto; z-index: 5;
   display: flex; gap: 8px; align-items: flex-start;
@@ -249,7 +258,11 @@ html.dark .preferences-disclaimer .fa { color: #4da3ff; }
 #powerSlider .noUi-connect { transition: background 0.2s ease; }
 
 /* ---------- Thin scrollbars ---------- */
-#sidebar, #preferences { scrollbar-width: thin; scrollbar-color: rgba(120, 130, 145, 0.45) transparent; }
+/* Firefox only: in Chrome these standard properties would disable the ::-webkit-scrollbar rules below */
+@supports (-moz-appearance: none) { #sidebar, #preferences { scrollbar-width: thin; scrollbar-color: rgba(120, 130, 145, 0.45) transparent; } }
+#sidebar::-webkit-scrollbar-track, #preferences::-webkit-scrollbar-track { background: transparent; }
+/* The scrollbar starts under the blue panel header (43px) and stops before the rounded bottom corner */
+#sidebar::-webkit-scrollbar-track { margin-top: 43px; margin-bottom: 14px; }
 #sidebar::-webkit-scrollbar, #preferences::-webkit-scrollbar { width: 8px; }
 #sidebar::-webkit-scrollbar-thumb, #preferences::-webkit-scrollbar-thumb { background: rgba(120, 130, 145, 0.45); border-radius: 8px; }
 
@@ -640,3 +653,192 @@ html.dark .expert-details summary { color: #4da3ff; }
   .vehicle-card, .price-row, .preferences-tab { transition: none; }
   .vehicle-card:hover { transform: none; }
 }
+
+/* ========== 24.11.2026: favorites, EV menu, wallet, filters, station info ========== */
+
+/* Account: password reset */
+.account-reset-row { margin: -2px 0 12px; }
+.account-reset-link { border: 0; background: transparent; color: var(--cp-blue); padding: 4px 0; font: inherit; font-size: 0.9em; font-weight: 600; cursor: pointer; }
+html.dark .account-reset-link { color: #4da3ff; }
+.account-reset-result { margin: 4px 0 0; padding: 8px 10px; border-radius: var(--cp-radius-s); font-size: 0.85em; }
+.account-reset-result.ok { background: #e3f5ec; color: #12784f; }
+.account-reset-result.error { background: #fdeaea; color: #b3261e; }
+html.dark .account-reset-result.ok { background: rgba(25, 166, 115, 0.18); color: #5fd3a4; }
+html.dark .account-reset-result.error { background: rgba(229, 57, 53, 0.18); color: #ff8a80; }
+
+/* Favorites */
+.fav-heart { width: 34px; height: 34px; flex: 0 0 auto; border: 0; border-radius: 50%; background: transparent; color: #9aa3ad; cursor: pointer; font-size: 16px; transition: color var(--cp-ease), transform var(--cp-ease); }
+.fav-heart:hover { transform: scale(1.1); color: #E53935; }
+.fav-heart.active { color: #E53935; }
+.fav-heart:focus-visible { outline: 2px solid var(--cp-blue); }
+.fav-nav { grid-template-columns: repeat(3, 1fr); }
+.fav-list { display: flex; flex-direction: column; gap: 8px; }
+.fav-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--cp-border); border-radius: var(--cp-radius); background: #fff; box-shadow: var(--cp-shadow-s); }
+.fav-card:hover { border-color: rgba(0, 122, 255, 0.45); }
+html.dark .fav-card { background: #262a31; }
+.fav-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fav-text strong, .fav-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-text span { font-size: 0.82em; opacity: 0.7; }
+.fav-power { width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 700; line-height: 1; color: #fff; }
+.fav-power small { font-size: 0.6em; font-weight: 400; }
+.fav-power.low { background: #c2e3fd; color: #10324d; }
+.fav-power.mid { background: #0497ff; }
+.fav-power.high { background: #006cb8; }
+.fav-empty { text-align: center; padding: 32px 16px; }
+.fav-empty > .fa { font-size: 2em; color: #E53935; opacity: 0.5; }
+.fav-trip-icon { color: #1c1f24; }
+.fav-marker { background: transparent; border: 0; }
+.fav-marker-inner { width: 26px; height: 26px; border-radius: 50%; background: #E53935; color: #fff; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; font-size: 12px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4); }
+
+/* Brand logos: always on white, so dark logos stay visible in dark mode */
+.brand-logo { position: relative; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 50%; background: #fff; border: 1px solid var(--cp-border); display: inline-flex; align-items: center; justify-content: center; color: #1c1f24; overflow: hidden; }
+.brand-logo-initials { font-weight: 700; font-size: 0.85em; color: #1c1f24; }
+.brand-logo img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 7px; box-sizing: border-box; object-fit: contain; background: #fff; visibility: hidden; }
+.brand-logo.brand-logo-dark, .brand-logo.brand-logo-dark img { background: #1c1f24; }
+.brand-logo.brand-logo-wide img { padding: 2px; }
+.vehicle-card .brand-logo { margin-right: 12px; }
+
+/* EV menu */
+.ev-selected { margin: 12px; border: 2px solid var(--cp-blue); border-radius: var(--cp-radius); overflow: hidden; background: #fff; }
+html.dark .ev-selected { background: #262a31; border-color: #4da3ff; }
+.ev-selected-photo, .poi-hero { position: relative; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #0b2a4a, #0b4f9e); color: #fff; }
+.ev-selected-photo { height: 110px; font-size: 56px; }
+.ev-selected-photo .fav-heart, .poi-fav { position: absolute; top: 8px; right: 8px; background: rgba(255, 255, 255, 0.92); }
+.ev-selected-photo.has-photo { height: 170px; background: #0b2a4a; }
+.ev-selected-photo.has-photo img { width: 100%; height: 100%; object-fit: cover; }
+.ev-photo-credit { position: absolute; bottom: 6px; right: 8px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff !important; text-decoration: none; }
+.ev-spec-wide { grid-column: 1 / -1; }
+.ev-selected { position: sticky; top: 43px; z-index: 6; box-shadow: 0 6px 18px rgba(16, 24, 40, 0.18); }
+html.dark .ev-selected { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55); }
+.ev-selected.ev-stuck .ev-selected-photo { display: none; }
+.ev-selected.ev-stuck .ev-collapse { position: static; float: right; margin: 8px 8px 0 0; background: var(--cp-blue-soft); color: inherit; }
+.ev-collapse { position: absolute; top: 8px; left: 8px; z-index: 2; width: 30px; height: 30px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.92); color: #1c1f24; cursor: pointer; }
+.ev-collapse:focus-visible { outline: 2px solid var(--cp-blue); outline-offset: 2px; }
+.ev-selected:not(.ev-selected-compact) .ev-selected-photo .poi-hero-note { left: 46px; }
+.ev-selected-compact { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
+.ev-selected-compact .ev-collapse { position: static; flex: 0 0 auto; background: var(--cp-blue-soft); color: inherit; }
+.ev-compact-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ev-compact-text strong, .ev-compact-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-compact-text span { font-size: 0.82em; opacity: 0.7; }
+.ev-selected-compact .brand-logo { width: 38px; height: 38px; }
+.ev-selected-head { display: flex; align-items: center; gap: 12px; padding: 12px; }
+.ev-selected-head div { display: flex; flex-direction: column; }
+.ev-selected-head small { text-transform: uppercase; font-size: 0.7em; font-weight: 700; letter-spacing: 0.05em; color: var(--cp-blue); }
+html.dark .ev-selected-head small { color: #4da3ff; }
+.ev-selected-head span { font-size: 0.85em; opacity: 0.75; }
+.ev-selected-head .brand-logo { opacity: 1; }
+.ev-specs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ev-selected > .ev-specs { padding: 0 12px 12px; }
+.ev-spec, .poi-fact { display: flex; align-items: center; gap: 8px; font-size: 0.85em; }
+.ev-spec > .fa, .poi-fact > .fa { width: 18px; text-align: center; color: var(--cp-blue); }
+html.dark .ev-spec > .fa, html.dark .poi-fact > .fa { color: #4da3ff; }
+.ev-spec span, .poi-fact span { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.ev-spec small, .poi-fact small { font-size: 0.8em; opacity: 0.65; }
+.vehicle-selection-row .ev-specs { margin-top: 8px; }
+.vehicle-selection-row > .brand-logo { margin-right: 12px; }
+.ev-model-info { display: block; opacity: 0.65; }
+.vehicle-selection-variant { flex: 1; min-width: 0; }
+.ev-variant-photo { position: relative; height: 140px; margin: -2px 0 10px; border-radius: 8px; overflow: hidden; background: #0b2a4a; }
+.ev-variant-photo img { width: 100%; height: 100%; object-fit: cover; }
+.ev-model-thumb { width: 72px; height: 46px; flex: 0 0 auto; margin-right: 12px; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #0b2a4a, #0b4f9e); color: rgba(255, 255, 255, 0.6); font-size: 20px; }
+.ev-model-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ev-brand-banner { margin: 12px 0 14px; border-radius: var(--cp-radius); overflow: hidden; box-shadow: var(--cp-shadow-m); border: 1px solid var(--cp-border); }
+/* The logo fills the banner: always on white, so every logo (dark or colored) stays readable */
+.ev-brand-banner-logo { height: 130px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 18px 24px; box-sizing: border-box; }
+.ev-brand-banner-logo img { width: 100%; height: 100%; object-fit: contain; }
+.ev-brand-banner-logo.no-logo span { font-family: 'Space Grotesk', 'Open Sans', sans-serif; font-weight: 700; font-size: 3.4em; color: #fff; letter-spacing: 0.04em; }
+.ev-brand-banner-text { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; background: linear-gradient(135deg, #0b2a4a 0%, #0b4f9e 100%); color: #fff; }
+.ev-brand-banner-text h2 { margin: 0; font-size: 1.3em; line-height: 1.2; overflow-wrap: anywhere; }
+.ev-brand-banner-text span { font-size: 0.85em; opacity: 0.85; }
+
+/* Wallet */
+.wallet-hero { margin: 12px; padding: 16px; border-radius: var(--cp-radius); display: flex; align-items: center; gap: 12px; color: #fff; background: linear-gradient(135deg, #0b2a4a, #007AFF); }
+.wallet-hero-icon { font-size: 1.6em; }
+.wallet-hero-text { flex: 1; }
+.wallet-hero small { display: block; opacity: 0.8; font-size: 0.75em; }
+.wallet-hero-fee { text-align: right; }
+.wallet-section { margin: 14px 16px 8px; }
+.wallet-chips { margin: 0 12px 10px !important; }
+.wallet-more { display: block; width: calc(100% - 24px); margin: 8px 12px 16px; border-radius: var(--cp-radius-s); }
+.emp-card { display: flex; align-items: center; gap: 12px; margin: 0 12px 8px; padding: 10px 12px; border: 1px solid var(--cp-border); border-radius: var(--cp-radius); background: #fff; box-shadow: var(--cp-shadow-s); }
+html.dark .emp-card { background: #262a31; }
+.emp-card.selected { border-color: var(--cp-blue); background: #f2f8ff; }
+html.dark .emp-card.selected { border-color: #4da3ff; background: #1d2c3f; }
+.emp-logo { width: 56px; height: 38px; flex: 0 0 auto; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: 700; overflow: hidden; }
+.emp-logo img { max-width: 100%; max-height: 100%; padding: 5px; box-sizing: border-box; object-fit: contain; }
+.emp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.emp-text > span { font-size: 0.82em; opacity: 0.7; }
+.emp-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.emp-badge { font-size: 0.7em; padding: 1px 7px; border-radius: 999px; background: #eef2f6; color: #4a5260; }
+html.dark .emp-badge { background: #353a42; color: #d0d4da; }
+.emp-badge.free { background: #e3f5ec; color: #12784f; }
+.emp-badge.fee { background: #fff4d6; color: #7a5600; }
+html.dark .emp-badge.free { background: rgba(25, 166, 115, 0.18); color: #5fd3a4; }
+html.dark .emp-badge.fee { background: rgba(245, 179, 1, 0.18); color: #f5c84c; }
+.emp-action { width: 36px; height: 36px; flex: 0 0 auto; border: 0; border-radius: 50%; cursor: pointer; color: #fff; }
+.emp-action.add { background: var(--cp-blue); }
+.emp-action.remove { background: #E53935; }
+.emp-action:focus-visible { outline: 2px solid var(--cp-blue); outline-offset: 2px; }
+
+/* Battery / charge block: same brand blue in every language (it was bright green in French only) */
+.charge-summary-box, html[lang="fr"] .charge-summary-box { background: #e8f3ff; color: #10324d; border: 1px solid #b9dcff; border-left: 4px solid #007AFF; border-radius: var(--cp-radius-s); }
+html[lang="fr"] .charge-summary-header, html[lang="fr"] .charge-summary-box .w3-text-gray { color: inherit !important; }
+.charge-summary-box .w3-text-gray { color: #4a6580 !important; }
+html.dark .charge-summary-box { background: #14304f !important; color: #e6f1ff !important; border-color: #2a5a8f !important; border-left-color: #4da3ff !important; }
+html.dark .charge-summary-header { color: #bcdcff !important; }
+html.dark .charge-summary-box .w3-text-gray { color: #a9c6e6 !important; }
+
+/* Map filters */
+.filter-group { border: 1px solid var(--cp-border); border-radius: var(--cp-radius); margin-bottom: 8px; }
+.filter-group summary { padding: 11px 14px; cursor: pointer; font-weight: 600; }
+.filter-group summary .fa { width: 22px; color: var(--cp-blue); }
+html.dark .filter-group summary .fa { color: #4da3ff; }
+.filter-group summary:focus-visible { outline: 2px solid var(--cp-blue); border-radius: var(--cp-radius); }
+.filter-body { padding: 4px 16px 14px; }
+#settingsContent #powerSlider { margin-bottom: 52px; }
+.filter-label { margin: 8px 0 6px; font-size: 0.88em; }
+.filter-note, .filter-switch small { display: block; opacity: 0.65; font-size: 0.78em; }
+.filter-range { width: 100%; accent-color: var(--cp-blue); padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.filter-chip { border: 1px solid var(--cp-border); border-radius: 999px; padding: 5px 12px; background: transparent; color: inherit; font: inherit; font-size: 0.85em; cursor: pointer; }
+.filter-chip:hover { border-color: var(--cp-blue); }
+.filter-chip.active { background: var(--cp-blue); border-color: var(--cp-blue); color: #fff; }
+html.dark .filter-chip.active { background: #0b4f9e; border-color: #0b4f9e; }
+.filter-switch { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
+.filter-switch > span:first-child { flex: 1; }
+.filter-summary { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; margin-bottom: 8px; border-radius: var(--cp-radius-s); background: var(--cp-blue-soft); font-size: 0.88em; }
+.filter-summary button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Station info */
+.poi-hero { height: 130px; border-radius: var(--cp-radius); margin-bottom: 10px; overflow: hidden; }
+.poi-hero-icon { font-size: 48px; opacity: 0.35; }
+.poi-hero-note { position: absolute; top: 10px; left: 10px; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); color: #fff; }
+.poi-hero-link { position: absolute; bottom: 10px; right: 10px; font-size: 12px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: #10324d; text-decoration: none; }
+.poi-status { position: absolute; bottom: 10px; left: 10px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: #1c1f24; }
+.poi-status .fa { font-size: 9px; }
+.poi-status.free .fa { color: #19a673; }
+.poi-status.busy .fa { color: #E53935; }
+.poi-status.unknown .fa { color: #9aa3ad; }
+.poi-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 12px 0; }
+.poi-more { border: 1px dashed var(--cp-border); border-radius: var(--cp-radius-s); padding: 8px 12px; margin-bottom: 12px; font-size: 0.9em; }
+.poi-more summary { cursor: pointer; font-weight: 600; }
+.poi-more-title { margin: 10px 0 4px; font-weight: 600; font-size: 0.92em; }
+.poi-hours { display: flex; justify-content: space-between; }
+.poi-chart { display: flex; align-items: flex-end; gap: 2px; height: 90px; }
+.poi-bar { flex: 1; background: #8cc6ff; border-radius: 2px 2px 0 0; }
+.poi-bar.now { background: #E53935; }
+html.dark .poi-bar { background: #2f6aa8; }
+html.dark .poi-bar.now { background: #ff6b66; }
+.poi-chart-axis { display: flex; justify-content: space-between; font-size: 0.75em; opacity: 0.65; }
+
+/* The scrollbar gutter sits beside the sticky blue header: paint the same blue behind it,
+   so the header fills the top-right corner (the default background-attachment keeps it fixed) */
+#sidebar { --cp-panel-header: #007AFF; background-image: linear-gradient(var(--cp-panel-header) 0 43px, transparent 43px); background-repeat: no-repeat; }
+html.dark #sidebar { --cp-panel-header: #0b4f9e; }
+
+/* Brand list: bigger, rounded-rectangle logos so brands stand out (wide logos get the room they need) */
+.vehicle-selection-brand-row > .brand-logo { width: 72px; height: 48px; border-radius: 12px; margin-right: 16px; }
+.vehicle-selection-brand-row > .brand-logo img { padding: 6px 8px; }
+.vehicle-selection-brand-row > .brand-logo.brand-logo-wide img { padding: 4px 3px; }
+.vehicle-selection-brand-row > .brand-logo .brand-logo-initials { font-size: 1.15em; letter-spacing: 0.02em; }
+.vehicle-selection-brand-row .vehicle-selection-name { font-size: 1.05em; font-weight: 600; }

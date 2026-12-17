@@ -3,7 +3,12 @@ import ViewBase from '../component/viewBase';
 import FACILITIES from '../helper/facilities';
 import PremiumGate from '../component/premiumGate';
 import GenericList from '../modal/genericList';
+import { brandLogoTemplate } from '../helper/brandLogo';
+import { getMapFilters, setMapFilter, resetMapFilters, activeMapFilterCount } from '../helper/mapFilters';
 import 'nouislider/dist/nouislider.css';
+
+// Upper end of the price filter per kWh, where it is not 1.00
+const MAX_PRICES = { SEK: 12, NOK: 12, DKK: 8, CZK: 25, HUF: 400, PLN: 5, RON: 5, ISK: 150, BGN: 2 };
 
 export default class SettingsSidebar extends ViewBase {
   constructor(depts, userSettings) {
@@ -26,18 +31,119 @@ export default class SettingsSidebar extends ViewBase {
 
     <label class="settings-section-header w3-margin-bottom w3-margin-top"><i class="fa fa-filter"></i> <span class="price-section-title">${this.t("mapFilter")}</span></label>
 
-    <div id="cpoFilter" class="w3-margin-bottom"></div>
+    <div id="filterSummary"></div>
 
-    <div id="powerSliderInfo" ></div>
-    <div class="w3-small">${this.t("zoomLevelDependentStation")}</div>
-    <div class="w3-row w3-margin-top" id="powerSlider"></div>
-
-    <label class="settings-section-header settings-subsection-header" style="margin-top: 56px; margin-bottom: 8px;"><i class="fa fa-store"></i> <span class="price-section-title">${this.t("facilitiesHeader")}</span></label>
-    <div id="facilitiesFilter" class="w3-margin-bottom"></div>
-
-    <label class="settings-section-header settings-subsection-header" style="margin-top: 24px; margin-bottom: 8px;"><i class="fa fa-coins"></i> <span class="price-section-title">${this.t("displayedCurrencyHeader")}</span></label>
-    <div id="selectCurrency" style="margin-bottom: 24px;"></div>
+    <details class="filter-group" open>
+      <summary><i class="fa fa-bolt"></i> ${this.t("filterPower")}</summary>
+      <div class="filter-body">
+        <div id="powerSliderInfo" ></div>
+        <div class="w3-small">${this.t("zoomLevelDependentStation")}</div>
+        <div class="w3-row w3-margin-top" id="powerSlider"></div>
+        <div id="currentFilter"></div>
+      </div>
+    </details>
+    <details class="filter-group">
+      <summary><i class="fa fa-tag"></i> ${this.t("filterPrices")}</summary>
+      <div class="filter-body">
+        <div id="priceFilter"></div>
+        <div class="filter-label">${this.t("displayedCurrencyHeader")}</div>
+        <div id="selectCurrency"></div>
+      </div>
+    </details>
+    <details class="filter-group">
+      <summary><i class="fa fa-wallet"></i> Wallet</summary>
+      <div class="filter-body" id="walletFilter"></div>
+    </details>
+    <details class="filter-group">
+      <summary><i class="fa fa-car"></i> ${this.t("filterEv")}</summary>
+      <div class="filter-body" id="evFilter"></div>
+    </details>
+    <details class="filter-group">
+      <summary><i class="fa fa-location-dot"></i> ${this.t("filterPoi")}</summary>
+      <div class="filter-body">
+        <div id="cpoFilter" class="w3-margin-bottom"></div>
+        <div id="poiFilter"></div>
+        <div class="filter-label">${this.t("facilitiesHeader")}</div>
+        <div id="facilitiesFilter"></div>
+      </div>
+    </details>
+    <div style="height: 16px"></div>
     `;
+  }
+
+  // ---------- Extra map filters ----------
+
+  switchTemplate(key, label, text, premium = false){
+    const on = getMapFilters()[key];
+    return html`
+      <label class="filter-switch">
+        <span>${label}${premium && this.premiumGate.isRestricted() ? html` <i class="fa fa-star premium-star-inline"></i>` : ""}${text ? html`<small>${text}</small>` : ""}</span>
+        <span class="cp-switch">
+          <input type="checkbox" role="switch" .checked="${on}" @change="${e=>this.onFilter(key, e.target.checked, premium)}">
+          <span class="cp-switch-track"><span class="cp-switch-thumb"></span></span>
+        </span>
+      </label>`;
+  }
+
+  chipsTemplate(key, entries){
+    const value = getMapFilters()[key];
+    return html`<div class="filter-chips">${entries.map(([id, label])=>html`
+      <button type="button" class="filter-chip ${value === id ? "active" : ""}" aria-pressed="${value === id}" @click="${()=>this.onFilter(key, id)}">${label}</button>`)}</div>`;
+  }
+
+  priceFilterTemplate(){
+    const { maxPrice } = getMapFilters();
+    const currency = this.currency.getDisplayedCurrency();
+    const limit = MAX_PRICES[currency] || 1;
+    const value = maxPrice == null ? limit : maxPrice;
+    return html`
+      <div class="filter-label">${this.t("filterMaxPrice")}${this.premiumGate.isRestricted() ? html` <i class="fa fa-star premium-star-inline"></i>` : ""}:
+        <strong>${maxPrice == null ? this.t("filterNoLimit") : `${maxPrice.toFixed(2)} ${currency}/kWh`}</strong></div>
+      <input type="range" class="filter-range" aria-label="${this.t("filterMaxPrice")}" min="${limit / 20}" max="${limit}" step="${limit / 20}" .value="${String(value)}"
+        @change="${e=>this.onFilter("maxPrice", parseFloat(e.target.value) >= limit ? null : Math.round(parseFloat(e.target.value) * 100) / 100, true)}">
+      <small class="filter-note">${this.t("filterPriceNote")}</small>`;
+  }
+
+  renderMapFilters(){
+    const count = activeMapFilterCount();
+    render(count > 0 ? html`<div class="filter-summary"><span>${this.sf(this.t("filterActive"), count)}</span>
+      <button type="button" @click="${()=>this.onResetFilters()}"><i class="fa fa-rotate-left"></i> ${this.t("filterReset")}</button></div>` : "", this.getEl("filterSummary"));
+    render(this.chipsTemplate("current", [["all", "AC + DC"], ["ac", "AC"], ["dc", "DC"]]), this.getEl("currentFilter"));
+    render(this.priceFilterTemplate(), this.getEl("priceFilter"));
+    const walletEmpty = this.sidebar && this.sidebar.manageMyTariffs.myTariffIds.length == 0;
+    render(html`${this.switchTemplate("walletOnly", this.t("filterWalletOnly"), this.t("filterWalletText"), true)}
+      ${walletEmpty ? html`<small class="filter-note"><i class="fa fa-triangle-exclamation"></i> ${this.t("filterWalletEmpty")}</small>` : ""}`, this.getEl("walletFilter"));
+    render(this.switchTemplate("evOnly", this.t("filterEvOnly"), this.t("filterEvText")), this.getEl("evFilter"));
+    render(html`
+      <div class="filter-label">${this.t("filterMinPoints")}</div>
+      ${this.chipsTemplate("minPoints", [[1, "1+"], [2, "2+"], [4, "4+"], [8, "8+"]])}
+      ${this.switchTemplate("freeParking", this.t("freeParking"))}
+      ${this.switchTemplate("freeCharging", this.t("freeCharging"))}`, this.getEl("poiFilter"));
+  }
+
+  onFilter(key, value, premium = false){
+    if(premium && this.premiumGate.isRestricted()){
+      this.renderMapFilters();
+      // The control already moved: put it back
+      this.getEl("settingsContent").querySelectorAll("#walletFilter input").forEach(el=>{ el.checked = getMapFilters().walletOnly; });
+      const range = this.getEl("settingsContent").querySelector(".filter-range");
+      if(range) range.value = range.max;
+      this.premiumGate.showPremiumScreen("map_filter");
+      return;
+    }
+    setMapFilter(key, value);
+    this.analytics.log('event', 'map_filter_changed', { filter: key });
+    this.renderMapFilters();
+    this.sidebar.optionsChanged();
+  }
+
+  onResetFilters(){
+    resetMapFilters();
+    this.renderMapFilters();
+    // lit does not reset a control the user moved to another value
+    const range = this.getEl("settingsContent").querySelector(".filter-range");
+    if(range) range.value = range.max;
+    this.sidebar.optionsChanged();
   }
 
   vehicleInfoTempl(){
@@ -46,7 +152,7 @@ export default class SettingsSidebar extends ViewBase {
 
     return html`
       <div class="vehicle-card cp-clickable" @click="${()=>this.sidebar.myVehicle.changeVehicle()}">
-        <div class="vehicle-card-icon pc-main"><i class="fa fa-car"></i></div>
+        ${brandLogoTemplate(vehicle.brand)}
         <div class="vehicle-card-text">
           <div class="vehicle-card-name">${vehicle.brand} ${vehicle.model}</div>
           ${this.variantText(vehicle) ? html`<div class="w3-small w3-text-dark-gray">${this.variantText(vehicle)}</div>` : ""}
@@ -126,6 +232,7 @@ export default class SettingsSidebar extends ViewBase {
     this.rerenderCpoFilter();
     this.rerenderFacilities();
     this.rerenderCurrency();
+    this.renderMapFilters();
   }
 
   powerValueTemplate(){
@@ -188,6 +295,7 @@ export default class SettingsSidebar extends ViewBase {
   inject(sidebar){
     this.sidebar = sidebar;
     this.sidebar.settingsView = this;
+    this.renderMapFilters();
 
     this.sidebar.myVehicle.onChanged(()=>this.renderVehicleInfo());
     this.renderVehicleInfo();
@@ -231,6 +339,9 @@ export default class SettingsSidebar extends ViewBase {
 
   currencyChanged(value){
     this.currency.changeCurrency(value);
+    // The limit of the price filter was in the old currency
+    setMapFilter("maxPrice", null);
+    this.renderMapFilters();
     this.sidebar.optionsChanged();
     this.analytics.log('event', 'currency_changed',{new_value: value});
     this.rerenderCurrency();

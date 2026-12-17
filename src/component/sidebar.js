@@ -6,6 +6,8 @@ import RoutePlanner from '../views/routePlanner';
 import StationPrices from './station_prices';
 import ViewBase from './viewBase';
 import UserProfile from './userProfile';
+import FavoritesSidebar from './favoritesSidebar';
+import { getMapFilters } from '../helper/mapFilters';
 import Authorization from '../component/authorization';
 import FetchAccessTokenWithProfile from '../useCase/fetchAccessTokenWithProfile.js';
 import PremiumGate from './premiumGate.js';
@@ -33,6 +35,7 @@ export default class Sidebar extends ViewBase {
     this.routePlanner = new RoutePlanner(this, this.depts);
     this.stationPrices = new StationPrices(this,this.depts);
 		this.userProfile = new UserProfile(this, this.depts, userSettings);
+    this.favorites = new FavoritesSidebar(this, this.depts);
     this.userSettings = userSettings;
     this.loaded = false;
     // Incremented each time a station is opened, e.g. to track promoted tariffs once per open
@@ -66,6 +69,11 @@ export default class Sidebar extends ViewBase {
         header: this.translation.get("myVehicle"),
         contentId: "vehicleSelectionContent",
         onOpen: ()=>this.vehicleSelection.open()
+      },
+      "favorites": {
+        header: this.translation.get("favHeader"),
+        contentId: "favoritesContent",
+        onOpen: ()=>this.favorites.open()
       },
 			"userProfile": {
 				header: this.translation.get("authProfileSettingsHeader"),
@@ -110,6 +118,7 @@ export default class Sidebar extends ViewBase {
       isPro: settingsModel.isPro,
       isMobilePremium: settingsModel.isMobilePremium,
       pricesOnMap: !this.premiumGate.isRestricted(),
+      mapFilters: getMapFilters(),
     }
   }
 

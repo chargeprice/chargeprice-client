@@ -63,8 +63,8 @@ export default class UserProfile extends ViewBase {
 		this.menuItems = [
 			{
 				id: "resetpassword",
-				title: this.t("authForgotPasswordLink"),
-				icon: "envelope-o",
+				title: this.t("accountResetPassword"),
+				icon: "key",
 				action: ()=>this.onSendPasswordResetLink()
 			},
 			{
@@ -310,6 +310,13 @@ export default class UserProfile extends ViewBase {
 							${editing ? html`<button type="button" class="account-eye" aria-label="Show password" @click="${(e)=>this.onTogglePassword(e)}"><i class="fa fa-eye"></i></button>` : ""}
 						</span>
 					</label>
+					<div class="account-reset-row">
+						<button type="button" class="account-reset-link" ?disabled="${this.resetLoading}" @click="${()=>this.onSendPasswordResetLink()}">
+							<i class="fa ${this.resetLoading ? "fa-spinner fa-spin" : "fa-key"}"></i> ${this.t("accountResetPassword")}
+						</button>
+						${this.resetResult ? html`<p class="account-reset-result ${this.resetResult}" role="status">
+							${this.resetResult == "ok" ? this.sf(this.t("accountResetSent"), this.profile.email) : this.t("authServiceNotAvailable")}</p>` : ""}
+					</div>
 					${PLACE_TYPES.map(type => {
 						const place = getMyPlaces()[type.id];
 						return html`
@@ -946,16 +953,24 @@ export default class UserProfile extends ViewBase {
 		`;
 	}
 
+	// Sends the reset link to the account's email; the result is shown below the button
 	async onSendPasswordResetLink() {
-		try {
-			await this.authService.requestPasswordChange({ email: this.profile.email });
+		if (this.resetLoading) return;
+		this.resetLoading = true;
+		this.resetResult = null;
+		this.accountPage = "profile";
+		render(this.template(), this.getEl("userProfileContent"));
 
-			render(this.successfulRegistrationTemplate(), this.getEl(this.messageDialogId));
-			this.show(this.messageDialogId);
+		try {
+			const result = await this.authService.requestPasswordChange({ email: this.profile.email });
+			this.resetResult = result && result.errors ? "error" : "ok";
 		} catch (error) {
-			console.log("ERROR!", error)
-			// TODO: Handle error here
+			console.error(error);
+			this.resetResult = "error";
 		}
+
+		this.resetLoading = false;
+		render(this.template(), this.getEl("userProfileContent"));
 	}
 
 	async deleteAccount(){
