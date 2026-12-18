@@ -121,10 +121,10 @@ export default class MapPinsV2 {
   }
 
   // { value, available }: available is true/false with the live status (premium), otherwise null.
-  // With the live status the badge shows the number of available charge points, also at AC stations.
+  // With the live status the badge shows available / total charge points, e.g. "1/2", also at AC stations.
   countBadgeValue(model){
-    const availableCount = this.availableCount(model);
-    if(availableCount != null) return { value: availableCount, available: availableCount >= 1 };
+    const liveStatus = this.liveStatusCounts(model);
+    if(liveStatus) return { value: `${liveStatus.available}/${liveStatus.total}`, available: liveStatus.available >= 1 };
 
     const fastChargerCount = this.fastChargerCount(model);
     return fastChargerCount > 1 ? { value: fastChargerCount, available: null } : null;
@@ -136,15 +136,19 @@ export default class MapPinsV2 {
     return "";
   }
 
-  // Available charge points of the fast chargers or, at AC stations, of all supported charge points.
+  // Available and total charge points of the fast chargers or, at AC stations, of all supported charge points.
+  // Only charge points with a known live status are counted, so both numbers refer to the same charge points.
   // null if the live status is unknown for all of them.
-  availableCount(model){
+  liveStatusCounts(model){
     const supported = model.chargePoints.filter(cp=>cp.supportedByVehicle);
     const fastChargers = supported.filter(cp=>cp.power >= this.dcLimitLowerLimit);
     const relevant = fastChargers.length > 0 ? fastChargers : supported;
     const known = relevant.filter(cp=>cp.availableCount != null);
     if(known.length == 0) return null;
-    return known.reduce((sum,cp)=>sum + cp.availableCount, 0);
+    return {
+      available: known.reduce((sum,cp)=>sum + cp.availableCount, 0),
+      total: known.reduce((sum,cp)=>sum + cp.count, 0)
+    };
   }
 
   zIndex(model, maxPower, pricePreview, cheapestPrice){

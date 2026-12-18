@@ -705,7 +705,9 @@ html[lang="fr"] .charge-summary-box .w3-text-gray {
   text-align: center;
   box-sizing: border-box;
   top: -8px;
-  right: -8px;
+  /* Anchored at the left, so a wider badge (e.g. "12/16") grows outwards instead of over the pin.
+     27px = pin width (33px) + 8px overhang - min-width (14px), the position of a single digit badge as before */
+  left: 27px;
   border-radius: 9px;
   padding: 0px 4px;
   color: black;
